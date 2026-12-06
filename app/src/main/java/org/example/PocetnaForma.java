@@ -37,8 +37,10 @@ public class PocetnaForma extends JFrame{
         btnKnjiznica.setFont(new Font("SansSerif", Font.BOLD, 16));
         btnKnjiznica.setFocusPainted(false);
 
-        btnKnjiznica.addActionListener(e ->
-                JOptionPane.showMessageDialog(this, "Ovdje će se otvoriti forma za knjižnicu")
+        btnKnjiznica.addActionListener(e -> {
+                    Knjiznica knjiznicaForma = new Knjiznica(this.db);
+                    knjiznicaForma.setVisible(true);
+                }
         );
 
         btnKafic.addActionListener(e ->
