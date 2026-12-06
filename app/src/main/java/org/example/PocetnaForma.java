@@ -1,0 +1,59 @@
+package org.example;
+
+import javax.swing.*;
+import java.awt.*;
+
+public class PocetnaForma extends JFrame{
+    private DatabaseConnection db;
+
+    public PocetnaForma(DatabaseConnection db){
+        this.db = db;
+
+        setTitle("Stranica i šalica - Početna");
+        setSize(650, 420);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout(15, 15));
+
+        JPanel gornjiPanel = new JPanel(new GridLayout(1, 1, 5, 5));
+        gornjiPanel.setBorder(BorderFactory.createEmptyBorder(25, 20, 10, 20));
+
+        JLabel lblNaslov = new JLabel("Stranica & šalica", SwingConstants.CENTER);
+        lblNaslov.setFont(new Font("SansSerif", Font.BOLD, 26));
+
+        // mislim da mi ne treba podnaslov
+
+        gornjiPanel.add(lblNaslov);
+        add(gornjiPanel, BorderLayout.NORTH);
+
+        JPanel srednjiPanel = new JPanel(new GridLayout(1, 2, 20, 20));
+        srednjiPanel.setBorder(BorderFactory.createEmptyBorder(30, 50, 30, 50));
+
+        JButton btnKafic = new JButton("Ugostiteljski objekt");
+        btnKafic.setFont(new Font("SansSerif", Font.BOLD, 16));
+        btnKafic.setFocusPainted(false);
+
+        JButton btnKnjiznica = new JButton("Knjižnica");
+        btnKnjiznica.setFont(new Font("SansSerif", Font.BOLD, 16));
+        btnKnjiznica.setFocusPainted(false);
+
+        btnKnjiznica.addActionListener(e ->
+                JOptionPane.showMessageDialog(this, "Ovdje će se otvoriti forma za knjižnicu")
+        );
+
+        btnKafic.addActionListener(e ->
+                JOptionPane.showMessageDialog(this, "Ovdje će se otvoriti forma za kafić")
+        );
+
+        srednjiPanel.add(btnKnjiznica);
+        srednjiPanel.add(btnKafic);
+        add(srednjiPanel, BorderLayout.CENTER);
+
+        JPanel donjiPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        donjiPanel.setBorder(BorderFactory.createEmptyBorder(5, 15, 10, 15));
+        JLabel lblStatus = new JLabel("Baza podataka spremna");
+        lblStatus.setForeground(new Color(0, 128, 0));
+        donjiPanel.add(lblStatus);
+        add(donjiPanel, BorderLayout.SOUTH);
+    }
+}
