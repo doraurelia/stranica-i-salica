@@ -6,25 +6,50 @@ import javax.xml.crypto.Data;
 import java.awt.*;
 
 public class Knjiznica extends JFrame{
-    /**
-     * kreira i inicijalizira prozor za upravljanje knjižnicom
-     * @param db veza na bazu
-     */
     private DatabaseConnection db;
     private JTextField txtPretraga;
     private DefaultTableModel modelKnjiga;
     private JTable tablicaKnjiga;
 
+    private JComboBox<String> cmbClanovi;
+    private JComboBox<String> cmbDostupneKnjige;
+    private JTextField txtRokPovrata;
+    private DefaultTableModel modelPosudbi;
+    private JTable tablicaPosudbi;
+
+    /**
+     * kreira i inicijalizira prozor za upravljanje knjižnicom
+     * @param db instanca veze s bazom podataka
+     */
     public Knjiznica(DatabaseConnection db){
         this.db = db;
 
         setTitle("Stranica & Šalica - Knjižnica");
-        setSize(850, 550);
+        setSize(920, 600);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
 
-        JPanel gornjiPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
+        JTabbedPane tabovi = new JTabbedPane();
+        tabovi.addTab("Katalog knjiga", kreirajPanelKnjiga());
+        tabovi.addTab("Posudbe (Zaduži / Razduži)", kreirajPanelPosudbi());
+        add(tabovi, BorderLayout.CENTER);
+
+        JPanel donjiPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        JButton btnZatvori = new JButton("Natrag na početnu");
+        btnZatvori.addActionListener(e -> dispose());
+        donjiPanel.add(btnZatvori);
+        add(donjiPanel, BorderLayout.SOUTH);
+    }
+
+    /**
+     * kreira panel za pretraživanje knjiga u knjižnici
+     * @return JPanel s pretragom, tablicom knjiga i gumbima za unos i brisanje
+     */
+    private JPanel kreirajPanelKnjiga(){
+
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        JPanel gornjiPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
         gornjiPanel.add(new JLabel("Pretraži naslov:"));
         txtPretraga = new JTextField(25);
         JButton btnTrazi = new JButton("Traži");
@@ -33,7 +58,7 @@ public class Knjiznica extends JFrame{
         gornjiPanel.add(txtPretraga);
         gornjiPanel.add(btnTrazi);
         gornjiPanel.add(btnPrikaziSve);
-        add(gornjiPanel, BorderLayout.NORTH);
+        panel.add(gornjiPanel, BorderLayout.NORTH);
 
         String[] stupci = {"ID", "Naslov", "ISBN", "Godina", "Dostupno (kom)", "Jezik"};
         modelKnjiga = new DefaultTableModel(stupci, 0) {
@@ -43,18 +68,70 @@ public class Knjiznica extends JFrame{
             }
         };
         tablicaKnjiga = new JTable(modelKnjiga);
-        add(new JScrollPane(tablicaKnjiga), BorderLayout.CENTER);
+        tablicaKnjiga.removeColumn(tablicaKnjiga.getColumnModel().getColumn(0));
+        panel.add(new JScrollPane(tablicaKnjiga), BorderLayout.CENTER);
 
-        JPanel donjiPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
+        // Gumbi za knjige
+        JPanel gumbiPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
         JButton btnDodajKnjigu = new JButton("Nova knjiga");
         JButton btnObrisiKnjigu = new JButton("Obriši odabranu");
-        JButton btnZatvori = new JButton("Natrag na početnu");
 
-        btnZatvori.addActionListener(e -> dispose());
+        gumbiPanel.add(btnDodajKnjigu);
+        gumbiPanel.add(btnObrisiKnjigu);
+        panel.add(gumbiPanel, BorderLayout.SOUTH);
 
-        donjiPanel.add(btnDodajKnjigu);
-        donjiPanel.add(btnObrisiKnjigu);
-        donjiPanel.add(btnZatvori);
-        add(donjiPanel, BorderLayout.SOUTH);
+        return panel;
+    }
+
+    /**
+     * izrađuje panel za evidenciju posudbi knjiga
+     * @return JPanel s obrascem za zaduživanje knjiga
+     */
+    private JPanel kreirajPanelPosudbi(){
+        JPanel panel = new JPanel(new BorderLayout(10, 10));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+
+        // Gornji obrazac za novo zaduživanje
+        JPanel obrazacPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
+        obrazacPanel.setBorder(BorderFactory.createTitledBorder("Novo zaduživanje knjige"));
+
+        obrazacPanel.add(new JLabel("Član (iskaznica):"));
+        cmbClanovi = new JComboBox<>();
+        cmbClanovi.setPreferredSize(new Dimension(200, 25));
+
+        obrazacPanel.add(new JLabel("Knjiga:"));
+        cmbDostupneKnjige = new JComboBox<>();
+        cmbDostupneKnjige.setPreferredSize(new Dimension(240, 25));
+
+        obrazacPanel.add(new JLabel("Rok povrata (YYYY-MM-DD):"));
+        txtRokPovrata = new JTextField(10);
+
+        JButton btnZaduzi = new JButton("Zaduži knjigu");
+
+        obrazacPanel.add(cmbClanovi);
+        obrazacPanel.add(cmbDostupneKnjige);
+        obrazacPanel.add(txtRokPovrata);
+        obrazacPanel.add(btnZaduzi);
+        panel.add(obrazacPanel, BorderLayout.NORTH);
+
+        // Tablica aktivnih posudbi
+        String[] stupciPosudbi = {"Posudba ID", "Član", "Broj iskaznice", "Naslov knjige", "Datum posudbe", "Rok povrata"};
+        modelPosudbi = new DefaultTableModel(stupciPosudbi, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        tablicaPosudbi = new JTable(modelPosudbi);
+        tablicaPosudbi.removeColumn(tablicaPosudbi.getColumnModel().getColumn(0));
+        panel.add(new JScrollPane(tablicaPosudbi), BorderLayout.CENTER);
+
+        // Donji gumb za razduživanje
+        JPanel akcijePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
+        JButton btnRazduzi = new JButton("Razduži odabranu posudbu");
+        akcijePanel.add(btnRazduzi);
+        panel.add(akcijePanel, BorderLayout.SOUTH);
+
+        return panel;
     }
 }
