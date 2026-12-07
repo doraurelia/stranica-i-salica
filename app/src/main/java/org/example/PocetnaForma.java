@@ -6,6 +6,10 @@ import java.awt.*;
 public class PocetnaForma extends JFrame{
     private DatabaseConnection db;
 
+    /**
+     * iscrtava početni zaslon aplikacije
+     * @param db instanca klase za rad s bazom podataka
+     */
     public PocetnaForma(DatabaseConnection db){
         this.db = db;
 
@@ -20,8 +24,6 @@ public class PocetnaForma extends JFrame{
 
         JLabel lblNaslov = new JLabel("Stranica & šalica", SwingConstants.CENTER);
         lblNaslov.setFont(new Font("SansSerif", Font.BOLD, 26));
-
-        // mislim da mi ne treba podnaslov
 
         gornjiPanel.add(lblNaslov);
         add(gornjiPanel, BorderLayout.NORTH);

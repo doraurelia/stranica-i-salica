@@ -12,11 +12,12 @@ public class DatabaseConnection {
     private String url;
     private String user;
     private String password;
+
+    /**
+     * stvara objekt za rad s bazom podataka
+     * @param properties_file naziv ili putanja do .properties datoteke s podacima za spajanje na bazu
+     */
     public DatabaseConnection(String properties_file) {
-        /**
-         * stvara objekt za rad s bazom podataka
-         * @param properties_file naziv ili putanja do .properties datoteke s podacima za spajanje na bazu
-         */
         Properties props = new Properties();
         File file = new File(properties_file);
         if (!file.exists()) {
@@ -34,10 +35,11 @@ public class DatabaseConnection {
         password = props.getProperty("db.password");
     }
 
+    /**
+     * otvara vezu s bazom podataka
+     * @return Connection za spajanje na bazu
+     */
     private Connection connect(){
-        /**
-         * otvara vezu s bazomi  vraća objekt Connection
-         */
         try {
            return DriverManager.getConnection(this.url, this.user, this.password);
         } catch (Exception e) {

@@ -4,6 +4,7 @@ import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.xml.crypto.Data;
 import java.awt.*;
+import java.time.LocalDate;
 
 public class Knjiznica extends JFrame{
     private DatabaseConnection db;
@@ -19,7 +20,7 @@ public class Knjiznica extends JFrame{
 
     /**
      * kreira i inicijalizira prozor za upravljanje knjižnicom
-     * @param db instanca veze s bazom podataka
+     * @param db instanca klase za rad s bazom podataka
      */
     public Knjiznica(DatabaseConnection db){
         this.db = db;
@@ -50,8 +51,10 @@ public class Knjiznica extends JFrame{
 
         JPanel panel = new JPanel(new BorderLayout(10, 10));
         JPanel gornjiPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
-        gornjiPanel.add(new JLabel("Pretraži naslov:"));
         txtPretraga = new JTextField(25);
+        txtPretraga.putClientProperty("JTextField.placeholderText", "Upiši naslov knjige za pretragu...");
+        txtPretraga.putClientProperty("JTextField.showClearButton", true);
+
         JButton btnTrazi = new JButton("Traži");
         JButton btnPrikaziSve = new JButton("Prikaži sve");
 
@@ -91,20 +94,18 @@ public class Knjiznica extends JFrame{
         JPanel panel = new JPanel(new BorderLayout(10, 10));
         panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
-        // Gornji obrazac za novo zaduživanje
         JPanel obrazacPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
         obrazacPanel.setBorder(BorderFactory.createTitledBorder("Novo zaduživanje knjige"));
 
-        obrazacPanel.add(new JLabel("Član (iskaznica):"));
         cmbClanovi = new JComboBox<>();
         cmbClanovi.setPreferredSize(new Dimension(200, 25));
 
-        obrazacPanel.add(new JLabel("Knjiga:"));
         cmbDostupneKnjige = new JComboBox<>();
         cmbDostupneKnjige.setPreferredSize(new Dimension(240, 25));
 
-        obrazacPanel.add(new JLabel("Rok povrata (YYYY-MM-DD):"));
-        txtRokPovrata = new JTextField(10);
+        LocalDate rokPovrata = LocalDate.now().plusWeeks(3);
+        txtRokPovrata = new JTextField(rokPovrata.toString(), 8);
+        txtRokPovrata.setEditable(false);
 
         JButton btnZaduzi = new JButton("Zaduži knjigu");
 
