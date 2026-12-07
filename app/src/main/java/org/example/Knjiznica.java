@@ -1,5 +1,7 @@
 package org.example;
 
+import org.example.model.Knjiga;
+
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import javax.xml.crypto.Data;
@@ -58,9 +60,13 @@ public class Knjiznica extends JFrame{
         JButton btnTrazi = new JButton("Traži");
         JButton btnPrikaziSve = new JButton("Prikaži sve");
 
+        //Knjiga knjiga = this.db.getKnjiga(15);
+        //JLabel lblKnjiga = new JLabel(knjiga.toString(), SwingConstants.CENTER);
+
         gornjiPanel.add(txtPretraga);
         gornjiPanel.add(btnTrazi);
         gornjiPanel.add(btnPrikaziSve);
+        //gornjiPanel.add(lblKnjiga);
         panel.add(gornjiPanel, BorderLayout.NORTH);
 
         String[] stupci = {"ID", "Naslov", "ISBN", "Godina", "Dostupno (kom)", "Jezik"};
@@ -74,7 +80,6 @@ public class Knjiznica extends JFrame{
         tablicaKnjiga.removeColumn(tablicaKnjiga.getColumnModel().getColumn(0));
         panel.add(new JScrollPane(tablicaKnjiga), BorderLayout.CENTER);
 
-        // Gumbi za knjige
         JPanel gumbiPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
         JButton btnDodajKnjigu = new JButton("Nova knjiga");
         JButton btnObrisiKnjigu = new JButton("Obriši odabranu");

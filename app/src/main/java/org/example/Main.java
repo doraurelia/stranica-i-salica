@@ -13,10 +13,6 @@ public class Main {
         UIManager.put("Component.arc", 10);
         UIManager.put("TextComponent.arc", 10);
 
-       /* try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (Exception ignored) {}*/
-
         DatabaseConnection db = new DatabaseConnection("db.properties");
 
         SwingUtilities.invokeLater(() -> {

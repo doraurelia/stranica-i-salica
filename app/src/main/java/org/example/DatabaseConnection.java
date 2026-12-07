@@ -1,11 +1,10 @@
 package org.example;
 
+import org.example.model.Knjiga;
+
 import java.io.FileInputStream;
 import java.io.File;
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.ResultSet;
-import java.sql.Statement;
+import java.sql.*;
 import java.util.Properties;
 
 public class DatabaseConnection {
@@ -48,5 +47,31 @@ public class DatabaseConnection {
         }
     }
 
+    /**
+     * dohvaća zapis iz baze knjiga po zadanom ID-ju
+     * @param id identifikator knjige u bazi podataka
+     * @return Knjiga koja je pronađena il null ako nema rezultata
+     */
+    public Knjiga getKnjiga(int id){
+        try (Connection conn = this.connect()){
+            PreparedStatement ps = conn.prepareStatement("SELECT k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv AS jezik_naziv FROM knjiga k JOIN jezik j ON k.jezik = j.jezik_id WHERE k.knjiga_id = ?");
+            ps.setInt(1, id);
 
+            try (ResultSet rs = ps.executeQuery()){
+                if (rs.next()){
+                    String naslov = rs.getString("naslov");
+                    String isbn = rs.getString("isbn");
+                    int godina = rs.getInt("godina_izdanja");
+                    int kolicina = rs.getInt("kolicina");
+                    String jezik = rs.getString("jezik_naziv");
+                    return new Knjiga(id, naslov, kolicina, isbn, godina, jezik);
+                }
+                return null;
+            }
+        } catch (SQLException e){
+            System.err.println("Greška: " + e.getMessage());
+            e.printStackTrace();
+            return null;
+        }
+    }
 }
