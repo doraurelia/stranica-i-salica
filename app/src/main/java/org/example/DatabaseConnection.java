@@ -96,7 +96,7 @@ public class DatabaseConnection {
     public ArrayList<Knjiga> getKnjige() {
         ArrayList<Knjiga> knjige = null;
         try (Connection conn = this.connect()) {
-            PreparedStatement ps = conn.prepareStatement("SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv AS jezik_naziv FROM knjiga k JOIN jezik j ON k.jezik = j.jezik_id");
+            PreparedStatement ps = conn.prepareStatement("SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv AS jezik_naziv FROM knjiga k JOIN jezik j ON k.jezik = j.jezik_id ORDER BY k.naslov ASC");
 
             knjige = new ArrayList<>();
             try (ResultSet rs = ps.executeQuery()) {

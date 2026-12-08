@@ -4,9 +4,9 @@ import org.example.model.Knjiga;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
-import javax.xml.crypto.Data;
 import java.awt.*;
 import java.time.LocalDate;
+import java.util.ArrayList;
 
 public class Knjiznica extends JFrame{
     private DatabaseConnection db;
@@ -15,7 +15,7 @@ public class Knjiznica extends JFrame{
     private JTable tablicaKnjiga;
 
     private JComboBox<String> cmbClanovi;
-    private JComboBox<String> cmbDostupneKnjige;
+    private JComboBox<Knjiga> cmbDostupneKnjige;
     private JTextField txtRokPovrata;
     private DefaultTableModel modelPosudbi;
     private JTable tablicaPosudbi;
@@ -105,8 +105,9 @@ public class Knjiznica extends JFrame{
         cmbClanovi = new JComboBox<>();
         cmbClanovi.setPreferredSize(new Dimension(200, 25));
 
-        cmbDostupneKnjige = new JComboBox<>();
+        cmbDostupneKnjige = new JComboBox<Knjiga>();
         cmbDostupneKnjige.setPreferredSize(new Dimension(240, 25));
+        this.napuniComboKnjiga();
 
         LocalDate rokPovrata = LocalDate.now().plusWeeks(3);
         txtRokPovrata = new JTextField(rokPovrata.toString(), 8);
@@ -120,7 +121,6 @@ public class Knjiznica extends JFrame{
         obrazacPanel.add(btnZaduzi);
         panel.add(obrazacPanel, BorderLayout.NORTH);
 
-        // Tablica aktivnih posudbi
         String[] stupciPosudbi = {"Posudba ID", "Član", "Broj iskaznice", "Naslov knjige", "Datum posudbe", "Rok povrata"};
         modelPosudbi = new DefaultTableModel(stupciPosudbi, 0) {
             @Override
@@ -132,12 +132,24 @@ public class Knjiznica extends JFrame{
         tablicaPosudbi.removeColumn(tablicaPosudbi.getColumnModel().getColumn(0));
         panel.add(new JScrollPane(tablicaPosudbi), BorderLayout.CENTER);
 
-        // Donji gumb za razduživanje
         JPanel akcijePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
         JButton btnRazduzi = new JButton("Razduži odabranu posudbu");
         akcijePanel.add(btnRazduzi);
         panel.add(akcijePanel, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    private void napuniComboKnjiga() {
+        cmbDostupneKnjige.removeAllItems();
+        cmbDostupneKnjige.addItem(new Knjiga(-1, "Odaberite knjigu", 0, "", 0, ""));
+        ArrayList<Knjiga> knjige = db.getKnjige();
+
+        for (Knjiga k : knjige) {
+            if (k.getKolicina() > 0) {
+                cmbDostupneKnjige.addItem(k);
+            }
+        }
+        cmbDostupneKnjige.addItem(null);
     }
 }

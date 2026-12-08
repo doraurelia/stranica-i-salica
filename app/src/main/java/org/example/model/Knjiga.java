@@ -20,6 +20,10 @@ public class Knjiga {
         this.jezik = jezik;
     }
 
+    public int getKolicina(){
+        return this.kolicina;
+    }
+
     @Override
     public String toString() {
         return this.naslov;
