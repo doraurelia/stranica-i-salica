@@ -5,6 +5,7 @@ import org.example.model.Knjiga;
 import java.io.FileInputStream;
 import java.io.File;
 import java.sql.*;
+import java.util.ArrayList;
 import java.util.Properties;
 
 public class DatabaseConnection {
@@ -48,30 +49,66 @@ public class DatabaseConnection {
     }
 
     /**
+     * pomoćna metoda za stvaranje instanci klase Knjiga
+     * @param rs dohvaćeni podaci iz baze
+     * @return Knjiga stvorena prema podacima iz baze
+     */
+    private Knjiga stvoriObjektKnjiga(ResultSet rs){
+        try {
+            int k_id = rs.getInt("knjiga_id");
+            String naslov = rs.getString("naslov");
+            String isbn = rs.getString("isbn");
+            int godina = rs.getInt("godina_izdanja");
+            int kolicina = rs.getInt("kolicina");
+            String jezik = rs.getString("jezik_naziv");
+            return new Knjiga(k_id, naslov, kolicina, isbn, godina, jezik);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
      * dohvaća zapis iz baze knjiga po zadanom ID-ju
      * @param id identifikator knjige u bazi podataka
      * @return Knjiga koja je pronađena il null ako nema rezultata
      */
     public Knjiga getKnjiga(int id){
         try (Connection conn = this.connect()){
-            PreparedStatement ps = conn.prepareStatement("SELECT k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv AS jezik_naziv FROM knjiga k JOIN jezik j ON k.jezik = j.jezik_id WHERE k.knjiga_id = ?");
+            PreparedStatement ps = conn.prepareStatement("SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv AS jezik_naziv FROM knjiga k JOIN jezik j ON k.jezik = j.jezik_id WHERE k.knjiga_id = ?");
             ps.setInt(1, id);
 
             try (ResultSet rs = ps.executeQuery()){
-                if (rs.next()){
-                    String naslov = rs.getString("naslov");
-                    String isbn = rs.getString("isbn");
-                    int godina = rs.getInt("godina_izdanja");
-                    int kolicina = rs.getInt("kolicina");
-                    String jezik = rs.getString("jezik_naziv");
-                    return new Knjiga(id, naslov, kolicina, isbn, godina, jezik);
+                if(rs.next()) {
+                    return this.stvoriObjektKnjiga(rs);
                 }
-                return null;
             }
         } catch (SQLException e){
             System.err.println("Greška: " + e.getMessage());
             e.printStackTrace();
-            return null;
         }
+        return null;
+    }
+
+    /**
+     * dohvaća listu svih knjiga iz baze
+     * @return ArrayList<Knjiga> lista dohvaćenih knjiga
+     */
+    public ArrayList<Knjiga> getKnjige() {
+        ArrayList<Knjiga> knjige = null;
+        try (Connection conn = this.connect()) {
+            PreparedStatement ps = conn.prepareStatement("SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv AS jezik_naziv FROM knjiga k JOIN jezik j ON k.jezik = j.jezik_id");
+
+            knjige = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Knjiga knjiga = this.stvoriObjektKnjiga(rs);
+                    knjige.add(knjiga);
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Greška: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return knjige;
     }
 }
