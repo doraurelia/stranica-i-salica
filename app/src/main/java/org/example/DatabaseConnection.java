@@ -53,7 +53,7 @@ public class DatabaseConnection {
      * @param rs dohvaćeni podaci iz baze
      * @return Knjiga stvorena prema podacima iz baze
      */
-    private Knjiga stvoriObjektKnjiga(ResultSet rs){
+    private Knjiga stvoriObjektKnjiga(ResultSet rs) {
         try {
             int k_id = rs.getInt("knjiga_id");
             String naslov = rs.getString("naslov");
@@ -61,7 +61,8 @@ public class DatabaseConnection {
             int godina = rs.getInt("godina_izdanja");
             int kolicina = rs.getInt("kolicina");
             String jezik = rs.getString("jezik_naziv");
-            return new Knjiga(k_id, naslov, kolicina, isbn, godina, jezik);
+            String autori = rs.getString("autori"); // NOVO: dohvaća spojene autore
+            return new Knjiga(k_id, naslov, kolicina, isbn, godina, jezik, autori);
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
@@ -72,17 +73,31 @@ public class DatabaseConnection {
      * @param id identifikator knjige u bazi podataka
      * @return Knjiga koja je pronađena il null ako nema rezultata
      */
-    public Knjiga getKnjiga(int id){
-        try (Connection conn = this.connect()){
-            PreparedStatement ps = conn.prepareStatement("SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv AS jezik_naziv FROM knjiga k JOIN jezik j ON k.jezik = j.jezik_id WHERE k.knjiga_id = ?");
-            ps.setInt(1, id);
+    /**
+     * dohvaća zapis iz baze knjiga po zadanom ID-ju zajedno s autorima
+     * @param id identifikator knjige u bazi podataka
+     * @return Knjiga koja je pronađena ili null ako nema rezultata
+     */
+    public Knjiga getKnjiga(int id) {
+        String sql = "SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, " +
+                "j.naziv AS jezik_naziv, " +
+                "COALESCE(STRING_AGG(a.ime || ' ' || a.prezime, ', '), 'Nepoznat autor') AS autori " +
+                "FROM knjiga k " +
+                "JOIN jezik j ON k.jezik = j.jezik_id " +
+                "LEFT JOIN autor_knjige ak ON k.knjiga_id = ak.knjiga_id " +
+                "LEFT JOIN autor a ON ak.autor_id = a.autor_id " +
+                "WHERE k.knjiga_id = ? " +
+                "GROUP BY k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv";
 
-            try (ResultSet rs = ps.executeQuery()){
-                if(rs.next()) {
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
                     return this.stvoriObjektKnjiga(rs);
                 }
             }
-        } catch (SQLException e){
+        } catch (SQLException e) {
             System.err.println("Greška: " + e.getMessage());
             e.printStackTrace();
         }
@@ -90,20 +105,27 @@ public class DatabaseConnection {
     }
 
     /**
-     * dohvaća listu svih knjiga iz baze
+     * dohvaća listu svih knjiga iz baze zajedno s autorima, sortiranu po naslovu
      * @return ArrayList<Knjiga> lista dohvaćenih knjiga
      */
     public ArrayList<Knjiga> getKnjige() {
-        ArrayList<Knjiga> knjige = null;
-        try (Connection conn = this.connect()) {
-            PreparedStatement ps = conn.prepareStatement("SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv AS jezik_naziv FROM knjiga k JOIN jezik j ON k.jezik = j.jezik_id ORDER BY k.naslov ASC");
+        ArrayList<Knjiga> knjige = new ArrayList<>();
+        String sql = "SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, " +
+                "j.naziv AS jezik_naziv, " +
+                "COALESCE(STRING_AGG(a.ime || ' ' || a.prezime, ', '), 'Nepoznat autor') AS autori " +
+                "FROM knjiga k " +
+                "JOIN jezik j ON k.jezik = j.jezik_id " +
+                "LEFT JOIN autor_knjige ak ON k.knjiga_id = ak.knjiga_id " +
+                "LEFT JOIN autor a ON ak.autor_id = a.autor_id " +
+                "GROUP BY k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv " +
+                "ORDER BY k.naslov ASC";
 
-            knjige = new ArrayList<>();
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Knjiga knjiga = this.stvoriObjektKnjiga(rs);
-                    knjige.add(knjiga);
-                }
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Knjiga knjiga = this.stvoriObjektKnjiga(rs);
+                knjige.add(knjiga);
             }
         } catch (Exception e) {
             System.err.println("Greška: " + e.getMessage());

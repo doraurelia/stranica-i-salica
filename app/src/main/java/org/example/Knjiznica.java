@@ -3,8 +3,12 @@ package org.example;
 import org.example.model.Knjiga;
 
 import javax.swing.*;
+import javax.swing.event.DocumentEvent;
+import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
 import java.time.LocalDate;
 import java.util.ArrayList;
 
@@ -15,7 +19,8 @@ public class Knjiznica extends JFrame{
     private JTable tablicaKnjiga;
 
     private JComboBox<String> cmbClanovi;
-    private JComboBox<Knjiga> cmbDostupneKnjige;
+    private JTextField txtOdabranaKnjiga;
+    private Knjiga odabranaKnjiga;
     private JTextField txtRokPovrata;
     private DefaultTableModel modelPosudbi;
     private JTable tablicaPosudbi;
@@ -103,11 +108,14 @@ public class Knjiznica extends JFrame{
         obrazacPanel.setBorder(BorderFactory.createTitledBorder("Novo zaduživanje knjige"));
 
         cmbClanovi = new JComboBox<>();
-        cmbClanovi.setPreferredSize(new Dimension(200, 25));
+        cmbClanovi.setPreferredSize(new Dimension(180, 28));
 
-        cmbDostupneKnjige = new JComboBox<Knjiga>();
-        cmbDostupneKnjige.setPreferredSize(new Dimension(240, 25));
-        this.napuniComboKnjiga();
+        txtOdabranaKnjiga = new JTextField(24);
+        txtOdabranaKnjiga.setEditable(false);
+        txtOdabranaKnjiga.putClientProperty("JTextField.placeholderText", "Nije odabrana knjiga...");
+
+        JButton btnOdaberiKnjigu = new JButton("Odaberi knjigu...");
+        btnOdaberiKnjigu.addActionListener(e -> otvoriDijalogOdabiraKnjige());
 
         LocalDate rokPovrata = LocalDate.now().plusWeeks(3);
         txtRokPovrata = new JTextField(rokPovrata.toString(), 8);
@@ -116,7 +124,8 @@ public class Knjiznica extends JFrame{
         JButton btnZaduzi = new JButton("Zaduži knjigu");
 
         obrazacPanel.add(cmbClanovi);
-        obrazacPanel.add(cmbDostupneKnjige);
+        obrazacPanel.add(txtOdabranaKnjiga);
+        obrazacPanel.add(btnOdaberiKnjigu);
         obrazacPanel.add(txtRokPovrata);
         obrazacPanel.add(btnZaduzi);
         panel.add(obrazacPanel, BorderLayout.NORTH);
@@ -140,16 +149,118 @@ public class Knjiznica extends JFrame{
         return panel;
     }
 
-    private void napuniComboKnjiga() {
-        cmbDostupneKnjige.removeAllItems();
-        cmbDostupneKnjige.addItem(new Knjiga(-1, "Odaberite knjigu", 0, "", 0, ""));
-        ArrayList<Knjiga> knjige = db.getKnjige();
+    /**
+     * Otvara skočni prozor s brzom tražilicom i tablicom dostupnih knjiga.
+     */
+    private void otvoriDijalogOdabiraKnjige() {
+        JDialog dijalog = new JDialog(this, "Odabir dostupne knjige", true);
+        dijalog.setSize(680, 420);
+        dijalog.setLocationRelativeTo(this);
+        dijalog.setLayout(new BorderLayout(10, 10));
+        ((JPanel) dijalog.getContentPane()).setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
-        for (Knjiga k : knjige) {
+        // 1. Tražilica na vrhu skočnog prozora
+        JTextField txtFilter = new JTextField();
+        txtFilter.putClientProperty("JTextField.placeholderText", "Pretraži po naslovu, autoru ili ISBN-u...");
+        txtFilter.putClientProperty("JTextField.showClearButton", true);
+        dijalog.add(txtFilter, BorderLayout.NORTH);
+
+        // 2. Tablica dostupnih knjiga
+        String[] stupci = {"ID", "Naslov", "Autor", "Godina", "Dostupno"};
+        DefaultTableModel model = new DefaultTableModel(stupci, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        JTable tablica = new JTable(model);
+        tablica.setRowHeight(26);
+        tablica.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        // Sakrij stupac ID vizualno, ali ostavi ga u modelu za dohvat
+        tablica.removeColumn(tablica.getColumnModel().getColumn(0));
+
+        // Dohvati samo knjige kojih ima na stanju (kolicina > 0)
+        ArrayList<Knjiga> dostupneKnjige = new ArrayList<>();
+        for (Knjiga k : db.getKnjige()) {
             if (k.getKolicina() > 0) {
-                cmbDostupneKnjige.addItem(k);
+                dostupneKnjige.add(k);
             }
         }
-        cmbDostupneKnjige.addItem(null);
+
+        // Pomoćna akcija za osvježavanje redaka tablice prema upisanom tekstu
+        Runnable osvjeziTablicu = () -> {
+            model.setRowCount(0);
+            String pojam = txtFilter.getText().trim().toLowerCase();
+            for (Knjiga k : dostupneKnjige) {
+                boolean odgovara = pojam.isEmpty()
+                        || k.getNaslov().toLowerCase().contains(pojam)
+                        || (k.getAutori() != null && k.getAutori().toLowerCase().contains(pojam))
+                        || (k.getIsbn() != null && k.getIsbn().toLowerCase().contains(pojam));
+
+                if (odgovara) {
+                    model.addRow(new Object[]{
+                            k.getId(),
+                            k.getNaslov(),
+                            k.getAutori(),
+                            k.getGodinaIzdanja(),
+                            k.getKolicina() + " kom"
+                    });
+                }
+            }
+        };
+        osvjeziTablicu.run();
+
+        // Filtriranje u stvarnom vremenu dok korisnik tipka
+        txtFilter.getDocument().addDocumentListener(new DocumentListener() {
+            @Override
+            public void insertUpdate(DocumentEvent e) { osvjeziTablicu.run(); }
+            @Override
+            public void removeUpdate(DocumentEvent e) { osvjeziTablicu.run(); }
+            @Override
+            public void changedUpdate(DocumentEvent e) { osvjeziTablicu.run(); }
+        });
+
+        dijalog.add(new JScrollPane(tablica), BorderLayout.CENTER);
+
+        // Pomoćna akcija za potvrdu odabira retka
+        Runnable potvrdiOdabir = () -> {
+            int odabraniRed = tablica.getSelectedRow();
+            if (odabraniRed == -1) {
+                JOptionPane.showMessageDialog(dijalog, "Molimo odaberite knjigu iz tablice!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+            int knjigaId = (int) model.getValueAt(odabraniRed, 0);
+            for (Knjiga k : dostupneKnjige) {
+                if (k.getId() == knjigaId) {
+                    this.odabranaKnjiga = k;
+                    this.txtOdabranaKnjiga.setText(k.toString());
+                    break;
+                }
+            }
+            dijalog.dispose();
+        };
+
+        tablica.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    potvrdiOdabir.run();
+                }
+            }
+        });
+
+        // 3. Donji gumbi skočnog prozora
+        JPanel donjiGumbi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JButton btnPotvrdi = new JButton("Odaberi");
+        JButton btnOdustani = new JButton("Odustani");
+
+        btnPotvrdi.addActionListener(e -> potvrdiOdabir.run());
+        btnOdustani.addActionListener(e -> dijalog.dispose());
+
+        donjiGumbi.add(btnPotvrdi);
+        donjiGumbi.add(btnOdustani);
+        dijalog.add(donjiGumbi, BorderLayout.SOUTH);
+
+        dijalog.setVisible(true);
     }
 }
