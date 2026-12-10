@@ -1,7 +1,8 @@
 package org.example;
 
 import org.example.model.Knjiga;
-
+import org.example.model.Clan;
+import java.time.LocalDate;
 import java.io.FileInputStream;
 import java.io.File;
 import java.sql.*;
@@ -132,5 +133,59 @@ public class DatabaseConnection {
             e.printStackTrace();
         }
         return knjige;
+    }
+
+    /**
+     * Pomoćna metoda za stvaranje objekta Clan iz trenutačnog retka ResultSet-a.
+     *
+     * @param rs dohvaćeni podaci iz baze
+     * @return objekt {@link Clan} s podacima o članskoj iskaznici
+     */
+    private Clan stvoriObjektClan(ResultSet rs) {
+        try {
+            String oib = rs.getString("oib");
+            String ime = rs.getString("ime");
+            String prezime = rs.getString("prezime");
+            String email = rs.getString("email");
+            Date sqlDatumUclanjenja = rs.getDate("datum_uclanjenja");
+            LocalDate datumUclanjenja = (sqlDatumUclanjenja != null) ? sqlDatumUclanjenja.toLocalDate() : null;
+
+            int iskaznicaId = rs.getInt("iskaznica_id");
+            Date sqlDatumIsteka = rs.getDate("datum_isteka");
+            LocalDate datumIsteka = (sqlDatumIsteka != null) ? sqlDatumIsteka.toLocalDate() : null;
+            int bodovi = rs.getInt("bodovi_vjernosti");
+
+            return new Clan(oib, ime, prezime, email, datumUclanjenja, iskaznicaId, datumIsteka, bodovi);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Dohvaća sve članove i njihove članske iskaznice iz baze podataka,
+     * sortirane po prezimenu i imenu.
+     *
+     * @return lista objekata {@link Clan}
+     */
+    public ArrayList<Clan> getClanovi() {
+        ArrayList<Clan> clanovi = new ArrayList<>();
+        String sql = "SELECT c.oib, c.ime, c.prezime, c.email, c.datum_uclanjenja, " +
+                "ci.iskaznica_id, ci.datum_isteka, ci.bodovi_vjernosti " +
+                "FROM clan c " +
+                "JOIN clanska_iskaznica ci ON c.oib = ci.clan " +
+                "ORDER BY c.prezime ASC, c.ime ASC, ci.iskaznica_id DESC";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                clanovi.add(this.stvoriObjektClan(rs));
+            }
+        } catch (SQLException e) {
+            System.err.println("Greška pri dohvatu članova: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return clanovi;
     }
 }

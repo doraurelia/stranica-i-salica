@@ -1,6 +1,7 @@
 package org.example;
 
 import org.example.model.Knjiga;
+import org.example.model.Clan;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -18,7 +19,7 @@ public class Knjiznica extends JFrame{
     private DefaultTableModel modelKnjiga;
     private JTable tablicaKnjiga;
 
-    private JComboBox<String> cmbClanovi;
+    private JComboBox<Clan> cmbClanovi;
     private JTextField txtOdabranaKnjiga;
     private Knjiga odabranaKnjiga;
     private JTextField txtRokPovrata;
@@ -108,7 +109,8 @@ public class Knjiznica extends JFrame{
         obrazacPanel.setBorder(BorderFactory.createTitledBorder("Novo zaduživanje knjige"));
 
         cmbClanovi = new JComboBox<>();
-        cmbClanovi.setPreferredSize(new Dimension(180, 28));
+        cmbClanovi.setPreferredSize(new Dimension(240, 28));
+        this.napuniComboClanova();
 
         txtOdabranaKnjiga = new JTextField(24);
         txtOdabranaKnjiga.setEditable(false);
@@ -262,5 +264,18 @@ public class Knjiznica extends JFrame{
         dijalog.add(donjiGumbi, BorderLayout.SOUTH);
 
         dijalog.setVisible(true);
+    }
+
+    /**
+     * Puni padajući izbornik članovima i njihovim članskim iskaznicama iz baze podataka.
+     */
+    private void napuniComboClanova() {
+        cmbClanovi.removeAllItems();
+        cmbClanovi.addItem(new Clan(-1, "Odaberite člana..."));
+
+        ArrayList<Clan> clanovi = db.getClanovi();
+        for (Clan c : clanovi) {
+            cmbClanovi.addItem(c);
+        }
     }
 }
