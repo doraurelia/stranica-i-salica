@@ -350,6 +350,20 @@ public class Knjiznica extends JFrame{
         }
 
         Posudba odabranaPosudba = this.aktivnePosudbe.get(odabraniRed);
+        LocalDate danas = LocalDate.now();
+        LocalDate rok = odabranaPosudba.getRokVracanja();
+
+        if (rok != null && rok.isBefore(danas)) {
+            long danaKasnjenja = java.time.temporal.ChronoUnit.DAYS.between(rok, danas);
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Upozorenje: član " + odabranaPosudba.getClan().toString() +
+                            " kasni s vraćanjem knjige \"" + odabranaPosudba.getKnjiga().toString() + "\" " +
+                            danaKasnjenja + " dana (rok povrata bio je " + rok + ")!",
+                    "Kašnjenje s povratom",
+                    JOptionPane.WARNING_MESSAGE
+            );
+        }
 
         int potvrda = JOptionPane.showConfirmDialog(
                 this,
