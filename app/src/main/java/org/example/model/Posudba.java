@@ -4,24 +4,29 @@ import java.time.LocalDate;
 
 public class Posudba {
     private int posudbaId;
-    private int iskaznicaId;
-    private String clanImePrezime;
-    private int knjigaId;
-    private String naslovKnjige;
-    private String zaposlenikId;
+    private Clan clan;
+    private Knjiga knjiga;
+    private Zaposlenik zaposlenik;
     private LocalDate datumPosudbe;
     private LocalDate rokVracanja;
-    private String status;
+    private boolean status;
 
-    public Posudba(int posudbaId, int iskaznicaId, String clanImePrezime, int knjigaId,
-                   String naslovKnjige, String zaposlenikId, LocalDate datumPosudbe,
-                   LocalDate rokVracanja, String status) {
+    /**
+     * kreira objekt tipa Posudba
+     * @param posudbaId id posudbe iz baze
+     * @param clan objekt tipa Clan koji predstavlja člana
+     * @param knjiga objekt tipa Knjiga koji predstavlja posuđenu knjigu
+     * @param zaposlenik id zaposlenika koji je zadužio knjigu
+     * @param datumPosudbe datum posuđivanja knjige
+     * @param rokVracanja rok do kojeg treba vratiti posuđeno
+     * @param status je li posudba aktivna ili nije
+     */
+    public Posudba(int posudbaId, Clan clan, Knjiga knjiga, Zaposlenik zaposlenik,
+                   LocalDate datumPosudbe, LocalDate rokVracanja, boolean status) {
         this.posudbaId = posudbaId;
-        this.iskaznicaId = iskaznicaId;
-        this.clanImePrezime = clanImePrezime;
-        this.knjigaId = knjigaId;
-        this.naslovKnjige = naslovKnjige;
-        this.zaposlenikId = zaposlenikId;
+        this.clan = clan;
+        this.knjiga = knjiga;
+        this.zaposlenik = zaposlenik;
         this.datumPosudbe = datumPosudbe;
         this.rokVracanja = rokVracanja;
         this.status = status;
@@ -31,24 +36,16 @@ public class Posudba {
         return posudbaId;
     }
 
-    public int getIskaznicaId() {
-        return iskaznicaId;
+    public Clan getClan() {
+        return clan;
     }
 
-    public String getClanImePrezime() {
-        return clanImePrezime;
+    public Knjiga getKnjiga() {
+        return knjiga;
     }
 
-    public int getKnjigaId() {
-        return knjigaId;
-    }
-
-    public String getNaslovKnjige() {
-        return naslovKnjige;
-    }
-
-    public String getZaposlenikId() {
-        return zaposlenikId;
+    public Zaposlenik getZaposlenik() {
+        return zaposlenik;
     }
 
     public LocalDate getDatumPosudbe() {
@@ -59,7 +56,7 @@ public class Posudba {
         return rokVracanja;
     }
 
-    public String getStatus() {
+    public boolean getStatus() {
         return status;
     }
 }
