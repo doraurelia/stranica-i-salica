@@ -2,6 +2,8 @@ package org.example;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 public class PocetnaForma extends JFrame{
     private DatabaseConnection db;
@@ -64,7 +66,13 @@ public class PocetnaForma extends JFrame{
         donjiPanel.add(lblStatus);
         add(donjiPanel, BorderLayout.SOUTH);
 
-        TrakaZaposlenikaPanel trakaSmjene = new TrakaZaposlenikaPanel(db);
-        add(trakaSmjene, BorderLayout.NORTH);
+        TrakaZaposlenikaPanel trakaZaposlenika = new TrakaZaposlenikaPanel(db);
+        add(trakaZaposlenika, BorderLayout.NORTH);
+        this.addWindowFocusListener(new WindowAdapter() {
+            @Override
+            public void windowGainedFocus(WindowEvent e) {
+                trakaZaposlenika.osvjeziPrikaz();
+            }
+        });
     }
 }
