@@ -2,6 +2,7 @@ package org.example;
 
 import org.example.model.Knjiga;
 import org.example.model.Clan;
+import org.example.model.Posudba;
 import org.example.model.Zaposlenik;
 
 import java.time.LocalDate;
@@ -165,7 +166,7 @@ public class DatabaseConnection {
 
     /**
      * Dohvaća sve članove i njihove članske iskaznice iz baze podataka,
-     * sortirane po prezimenu i imenu.
+     * sortirane po prezimenu i imenu
      *
      * @return lista objekata {@link Clan}
      */
@@ -192,7 +193,7 @@ public class DatabaseConnection {
     }
 
     /**
-     * Pomoćna metoda za stvaranje objekta Zaposlenik iz trenutačnog retka ResultSet-a.
+     * Pomoćna metoda za stvaranje objekta Zaposlenik iz trenutačnog retka ResultSet-a
      */
     private Zaposlenik stvoriObjektZaposlenik(ResultSet rs) {
         try {
@@ -207,7 +208,7 @@ public class DatabaseConnection {
     }
 
     /**
-     * Dohvaća sve zaposlenike iz baze podataka sortirane po prezimenu i imenu.
+     * Dohvaća sve zaposlenike iz baze podataka sortirane po prezimenu i imenu
      */
     public ArrayList<Zaposlenik> getZaposlenici() {
         ArrayList<Zaposlenik> zaposlenici = new ArrayList<>();
@@ -225,5 +226,81 @@ public class DatabaseConnection {
             e.printStackTrace();
         }
         return zaposlenici;
+    }
+
+    /**
+     * Pomoćna metoda za stvaranje objekta Posudba (zajedno s objektima Clan, Knjiga i Zaposlenik)
+     */
+    private Posudba stvoriObjektPosudba(ResultSet rs) {
+        try {
+            int posudbaId = rs.getInt("posudba_id");
+
+            Clan clan = new Clan(
+                    rs.getString("clan_oib"),
+                    rs.getString("clan_ime"),
+                    rs.getString("clan_prezime"),
+                    rs.getString("email"),
+                    rs.getDate("datum_uclanjenja") != null ? rs.getDate("datum_uclanjenja").toLocalDate() : null,
+                    rs.getInt("iskaznica_id"),
+                    rs.getDate("datum_isteka") != null ? rs.getDate("datum_isteka").toLocalDate() : null,
+                    rs.getInt("bodovi_vjernosti")
+            );
+            Knjiga knjiga = new Knjiga(
+                    rs.getInt("knjiga_id"),
+                    rs.getString("naslov"),
+                    rs.getInt("kolicina"),
+                    rs.getString("isbn"),
+                    rs.getInt("godina_izdanja"),
+                    rs.getString("jezik_naziv"),
+                    null
+            );
+            Zaposlenik zaposlenik = new Zaposlenik(
+                    rs.getString("zap_oib"),
+                    rs.getString("zap_ime"),
+                    rs.getString("zap_prezime"),
+                    rs.getString("radno_mjesto")
+            );
+
+            LocalDate datumPosudbe = rs.getDate("datum_posudbe") != null ? rs.getDate("datum_posudbe").toLocalDate() : null;
+            LocalDate rokVracanja = rs.getDate("rok_vracanja") != null ? rs.getDate("rok_vracanja").toLocalDate() : null;
+            boolean status = rs.getBoolean("status");
+
+            return new Posudba(posudbaId, clan, knjiga, zaposlenik, datumPosudbe, rokVracanja, status);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Dohvaća sve aktivne posudbe iz baze podataka sortirane od najnovije
+     */
+    public ArrayList<Posudba> getAktivnePosudbe() {
+        ArrayList<Posudba> posudbe = new ArrayList<>();
+        String sql = "SELECT p.posudba_id, p.datum_posudbe, p.rok_vracanja, p.status, " +
+                "c.OIB AS clan_oib, c.ime AS clan_ime, c.prezime AS clan_prezime, c.email, c.datum_uclanjenja, " +
+                "ci.iskaznica_id, ci.datum_isteka, ci.bodovi_vjernosti, " +
+                "k.knjiga_id, k.naslov, k.kolicina, k.isbn, k.godina_izdanja, j.naziv AS jezik_naziv, " +
+                "z.oib AS zap_oib, z.ime AS zap_ime, z.prezime AS zap_prezime, z.radno_mjesto " +
+                "FROM posudba p " +
+                "JOIN clanska_iskaznica ci ON p.iskaznica_id = ci.iskaznica_id " +
+                "JOIN clan c ON ci.clan_id = c.oib " +
+                "JOIN knjiga k ON p.knjiga_id = k.knjiga_id " +
+                "JOIN jezik j ON k.jezik = j.jezik_id " +
+                "JOIN zaposlenik z ON p.zaposlenik_id = z.oib " +
+                "WHERE p.status = true " +
+                "ORDER BY p.datum_posudbe DESC, p.posudba_id DESC";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                posudbe.add(this.stvoriObjektPosudba(rs));
+            }
+        } catch (SQLException e) {
+            System.err.println("Greška pri dohvatu aktivnih posudbi: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return posudbe;
     }
 }
