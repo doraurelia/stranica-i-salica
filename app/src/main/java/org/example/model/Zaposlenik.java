@@ -41,6 +41,6 @@ public class Zaposlenik {
         if (this.oib == null) {
             return this.ime;
         }
-        return this.ime + " " + this.prezime + " (" + this.radnoMjesto + ")";
+        return this.ime + " " + this.prezime;
     }
 }

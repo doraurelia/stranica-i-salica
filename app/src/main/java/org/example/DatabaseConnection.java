@@ -2,6 +2,8 @@ package org.example;
 
 import org.example.model.Knjiga;
 import org.example.model.Clan;
+import org.example.model.Zaposlenik;
+
 import java.time.LocalDate;
 import java.io.FileInputStream;
 import java.io.File;
@@ -187,5 +189,41 @@ public class DatabaseConnection {
             e.printStackTrace();
         }
         return clanovi;
+    }
+
+    /**
+     * Pomoćna metoda za stvaranje objekta Zaposlenik iz trenutačnog retka ResultSet-a.
+     */
+    private Zaposlenik stvoriObjektZaposlenik(ResultSet rs) {
+        try {
+            String oib = rs.getString("oib");
+            String ime = rs.getString("ime");
+            String prezime = rs.getString("prezime");
+            String radnoMjesto = rs.getString("radno_mjesto");
+            return new Zaposlenik(oib, ime, prezime, radnoMjesto);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /**
+     * Dohvaća sve zaposlenike iz baze podataka sortirane po prezimenu i imenu.
+     */
+    public ArrayList<Zaposlenik> getZaposlenici() {
+        ArrayList<Zaposlenik> zaposlenici = new ArrayList<>();
+        String sql = "SELECT OIB, ime, prezime, radno_mjesto FROM zaposlenik ORDER BY prezime ASC, ime ASC";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                zaposlenici.add(this.stvoriObjektZaposlenik(rs));
+            }
+        } catch (SQLException e) {
+            System.err.println("Greška pri dohvatu zaposlenika: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return zaposlenici;
     }
 }

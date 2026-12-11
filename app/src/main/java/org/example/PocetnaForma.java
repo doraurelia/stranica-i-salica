@@ -13,6 +13,10 @@ public class PocetnaForma extends JFrame{
     public PocetnaForma(DatabaseConnection db){
         this.db = db;
 
+        if (AktivniZaposlenik.getTrenutniZaposlenik() == null) {
+            new OdabirZaposlenikaDialog(this, db, true).setVisible(true);
+        }
+
         setTitle("Stranica i šalica - Početna");
         setSize(650, 420);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -59,5 +63,8 @@ public class PocetnaForma extends JFrame{
         lblStatus.setForeground(new Color(0, 128, 0));
         donjiPanel.add(lblStatus);
         add(donjiPanel, BorderLayout.SOUTH);
+
+        TrakaZaposlenikaPanel trakaSmjene = new TrakaZaposlenikaPanel(db);
+        add(trakaSmjene, BorderLayout.NORTH);
     }
 }

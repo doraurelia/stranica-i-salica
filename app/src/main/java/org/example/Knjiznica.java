@@ -49,6 +49,8 @@ public class Knjiznica extends JFrame{
         btnZatvori.addActionListener(e -> dispose());
         donjiPanel.add(btnZatvori);
         add(donjiPanel, BorderLayout.SOUTH);
+
+        add(new TrakaZaposlenikaPanel(db), BorderLayout.NORTH);
     }
 
     /**
