@@ -303,4 +303,41 @@ public class DatabaseConnection {
         }
         return posudbe;
     }
+
+    /**
+     * Sprema novu posudbu u bazu podataka na temelju objekta Posudba.
+     *
+     * @param posudba objekt tipa Posudba sa svim potrebnim podacima
+     * @return true ako je unos uspješan, false ako je došlo do greške (npr. okidač u bazi)
+     */
+    public void addPosudba(Posudba posudba) throws SQLException{
+        String sql = "INSERT INTO posudba (iskaznica_id, knjiga_id, zaposlenik, datum_posudbe, rok_vracanja, status) " +
+                "VALUES (?, ?, ?, ?, ?, ?)";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, posudba.getClan().getIskaznicaId());
+            ps.setInt(2, posudba.getKnjiga().getId());
+            ps.setString(3, posudba.getZaposlenik().getOib());
+            ps.setDate(4, java.sql.Date.valueOf(posudba.getDatumPosudbe()));
+            ps.setDate(5, java.sql.Date.valueOf(posudba.getRokVracanja()));
+            ps.setBoolean(6, posudba.getStatus());
+
+            ps.executeUpdate();
+        }
+    }
+
+    public boolean razduziPosudbu(Posudba posudba){
+        String sql = "UPDATE posudba SET status = false WHERE posudba_id = ?";
+        try(Connection conn = this.connect();
+        PreparedStatement ps = conn.prepareStatement(sql)){
+            ps.setInt(1, posudba.getPosudbaId());
+
+            return ps.executeUpdate() > 0;
+        } catch(SQLException e){
+            System.err.println("Greška pri razduživanju knjige: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return false;
+    }
 }

@@ -3,6 +3,7 @@ package org.example;
 import org.example.model.Knjiga;
 import org.example.model.Clan;
 import org.example.model.Posudba;
+import org.example.model.Zaposlenik;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -11,6 +12,7 @@ import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 
@@ -26,6 +28,7 @@ public class Knjiznica extends JFrame{
     private JTextField txtRokPovrata;
     private DefaultTableModel modelPosudbi;
     private JTable tablicaPosudbi;
+    private ArrayList<Posudba> aktivnePosudbe;
 
     /**
      * kreira i inicijalizira prozor za upravljanje knjižnicom
@@ -35,7 +38,7 @@ public class Knjiznica extends JFrame{
         this.db = db;
 
         setTitle("Stranica & Šalica - Knjižnica");
-        setSize(920, 600);
+        setSize(1000, 600);
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setLocationRelativeTo(null);
         setLayout(new BorderLayout(10, 10));
@@ -69,13 +72,9 @@ public class Knjiznica extends JFrame{
         JButton btnTrazi = new JButton("Traži");
         JButton btnPrikaziSve = new JButton("Prikaži sve");
 
-        //Knjiga knjiga = this.db.getKnjiga(15);
-        //JLabel lblKnjiga = new JLabel(knjiga.toString(), SwingConstants.CENTER);
-
         gornjiPanel.add(txtPretraga);
         gornjiPanel.add(btnTrazi);
         gornjiPanel.add(btnPrikaziSve);
-        //gornjiPanel.add(lblKnjiga);
         panel.add(gornjiPanel, BorderLayout.NORTH);
 
         String[] stupci = {"ID", "Naslov", "ISBN", "Godina", "Dostupno (kom)", "Jezik"};
@@ -121,15 +120,18 @@ public class Knjiznica extends JFrame{
         JButton btnOdaberiKnjigu = new JButton("Odaberi knjigu...");
         btnOdaberiKnjigu.addActionListener(e -> otvoriDijalogOdabiraKnjige());
 
+        JLabel lblRokPovrata = new JLabel("Rok povrata:");
         LocalDate rokPovrata = LocalDate.now().plusWeeks(3);
         txtRokPovrata = new JTextField(rokPovrata.toString(), 8);
         txtRokPovrata.setEditable(false);
 
         JButton btnZaduzi = new JButton("Zaduži knjigu");
+        btnZaduzi.addActionListener(e -> zaduziKnjigu());
 
         obrazacPanel.add(cmbClanovi);
         obrazacPanel.add(txtOdabranaKnjiga);
         obrazacPanel.add(btnOdaberiKnjigu);
+        obrazacPanel.add(lblRokPovrata);
         obrazacPanel.add(txtRokPovrata);
         obrazacPanel.add(btnZaduzi);
         panel.add(obrazacPanel, BorderLayout.NORTH);
@@ -148,6 +150,7 @@ public class Knjiznica extends JFrame{
 
         JPanel akcijePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
         JButton btnRazduzi = new JButton("Razduži odabranu posudbu");
+        btnRazduzi.addActionListener(e -> this.razduziKnjigu());
         akcijePanel.add(btnRazduzi);
         panel.add(akcijePanel, BorderLayout.SOUTH);
 
@@ -265,7 +268,7 @@ public class Knjiznica extends JFrame{
      */
     private void napuniComboClanova() {
         cmbClanovi.removeAllItems();
-        cmbClanovi.addItem(new Clan(-1, "Odaberite člana..."));
+        cmbClanovi.addItem(new Clan(-1, "Odaberi člana..."));
 
         ArrayList<Clan> clanovi = db.getClanovi();
         for (Clan c : clanovi) {
@@ -278,7 +281,7 @@ public class Knjiznica extends JFrame{
      */
     private void osvjeziTablicuPosudbi() {
         modelPosudbi.setRowCount(0);
-        ArrayList<Posudba> aktivnePosudbe = db.getAktivnePosudbe();
+        aktivnePosudbe = db.getAktivnePosudbe();
 
         for (Posudba p : aktivnePosudbe) {
             modelPosudbi.addRow(new Object[]{
@@ -290,6 +293,78 @@ public class Knjiznica extends JFrame{
                     p.getRokVracanja(),
                     p.getZaposlenik().toString()
             });
+        }
+    }
+
+    /**
+     * Provjerava odabrane podatke, stvara objekt Posudba, sprema ga u bazu
+     * i prikazuje poruku triggera u slučaju greške.
+     */
+    private void zaduziKnjigu() {
+        Clan odabraniClan = (Clan) cmbClanovi.getSelectedItem();
+        Zaposlenik trenutniZaposlenik = AktivniZaposlenik.getTrenutniZaposlenik();
+
+        if (odabraniClan == null || odabraniClan.getIskaznicaId() == -1) {
+            JOptionPane.showMessageDialog(this, "Molimo odaberite člana iz izbornika!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (this.odabranaKnjiga == null) {
+            JOptionPane.showMessageDialog(this, "Molimo odaberite knjigu!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        if (trenutniZaposlenik == null) {
+            JOptionPane.showMessageDialog(this, "Nije odabran zaposlenik!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        LocalDate danas = LocalDate.now();
+        LocalDate rokPovrata = LocalDate.parse(txtRokPovrata.getText());
+        Posudba novaPosudba = new Posudba(-1, odabraniClan, this.odabranaKnjiga, trenutniZaposlenik, danas, rokPovrata, true);
+
+        try {
+            db.addPosudba(novaPosudba);
+            JOptionPane.showMessageDialog(this, "Knjiga je uspješno zadužena!", "Uspjeh", JOptionPane.INFORMATION_MESSAGE);
+
+            cmbClanovi.setSelectedIndex(0);
+            this.odabranaKnjiga = null;
+            txtOdabranaKnjiga.setText("");
+            this.osvjeziTablicuPosudbi();
+
+        } catch (SQLException ex) {
+            String poruka = ex.getMessage();
+            if (poruka != null && poruka.contains("ERROR:")) {
+                poruka = poruka.substring(poruka.indexOf("ERROR:") + 6).trim();
+                if (poruka.contains("\n")) {
+                    poruka = poruka.substring(0, poruka.indexOf("\n")).trim();
+                }
+            }
+            JOptionPane.showMessageDialog(this, poruka, "Ovakvu posudbu nije moguće evidentirati", JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    private void razduziKnjigu(){
+        int odabraniRed = tablicaPosudbi.getSelectedRow();
+        if(odabraniRed == -1){
+            JOptionPane.showMessageDialog(this, "Molimo odabrati posudbu koju želite razdužiti!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        Posudba odabranaPosudba = this.aktivnePosudbe.get(odabraniRed);
+
+        int potvrda = JOptionPane.showConfirmDialog(
+                this,
+                "Jeste li sigurni da želite razdužiti knjigu \"" + odabranaPosudba.getKnjiga().getNaslov() + "\"?",
+                "Potvrda razduživanja",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (potvrda == JOptionPane.YES_OPTION) {
+            if (db.razduziPosudbu(odabranaPosudba)) {
+                JOptionPane.showMessageDialog(this, "Knjiga je uspješno razdužena!", "Uspjeh", JOptionPane.INFORMATION_MESSAGE);
+                this.osvjeziTablicuPosudbi();
+            } else {
+                JOptionPane.showMessageDialog(this, "Došlo je do greške pri razduživanju knjige.", "Greška", JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 }
