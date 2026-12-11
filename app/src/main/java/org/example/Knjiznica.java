@@ -2,6 +2,7 @@ package org.example;
 
 import org.example.model.Knjiga;
 import org.example.model.Clan;
+import org.example.model.Posudba;
 
 import javax.swing.*;
 import javax.swing.event.DocumentEvent;
@@ -108,7 +109,6 @@ public class Knjiznica extends JFrame{
         panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
         JPanel obrazacPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 10));
-        obrazacPanel.setBorder(BorderFactory.createTitledBorder("Novo zaduživanje knjige"));
 
         cmbClanovi = new JComboBox<>();
         cmbClanovi.setPreferredSize(new Dimension(240, 28));
@@ -134,7 +134,7 @@ public class Knjiznica extends JFrame{
         obrazacPanel.add(btnZaduzi);
         panel.add(obrazacPanel, BorderLayout.NORTH);
 
-        String[] stupciPosudbi = {"Posudba ID", "Član", "Broj iskaznice", "Naslov knjige", "Datum posudbe", "Rok povrata"};
+        String[] stupciPosudbi = {"Posudba ID", "Član", "Broj iskaznice", "Naslov knjige", "Datum posudbe", "Rok povrata", "Zaposlenik"};
         modelPosudbi = new DefaultTableModel(stupciPosudbi, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -143,6 +143,7 @@ public class Knjiznica extends JFrame{
         };
         tablicaPosudbi = new JTable(modelPosudbi);
         tablicaPosudbi.removeColumn(tablicaPosudbi.getColumnModel().getColumn(0));
+        this.osvjeziTablicuPosudbi();
         panel.add(new JScrollPane(tablicaPosudbi), BorderLayout.CENTER);
 
         JPanel akcijePanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
@@ -163,13 +164,11 @@ public class Knjiznica extends JFrame{
         dijalog.setLayout(new BorderLayout(10, 10));
         ((JPanel) dijalog.getContentPane()).setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
-        // 1. Tražilica na vrhu skočnog prozora
         JTextField txtFilter = new JTextField();
         txtFilter.putClientProperty("JTextField.placeholderText", "Pretraži po naslovu, autoru ili ISBN-u...");
         txtFilter.putClientProperty("JTextField.showClearButton", true);
         dijalog.add(txtFilter, BorderLayout.NORTH);
 
-        // 2. Tablica dostupnih knjiga
         String[] stupci = {"ID", "Naslov", "Autor", "Godina", "Dostupno"};
         DefaultTableModel model = new DefaultTableModel(stupci, 0) {
             @Override
@@ -180,10 +179,8 @@ public class Knjiznica extends JFrame{
         JTable tablica = new JTable(model);
         tablica.setRowHeight(26);
         tablica.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        // Sakrij stupac ID vizualno, ali ostavi ga u modelu za dohvat
         tablica.removeColumn(tablica.getColumnModel().getColumn(0));
 
-        // Dohvati samo knjige kojih ima na stanju (kolicina > 0)
         ArrayList<Knjiga> dostupneKnjige = new ArrayList<>();
         for (Knjiga k : db.getKnjige()) {
             if (k.getKolicina() > 0) {
@@ -191,7 +188,6 @@ public class Knjiznica extends JFrame{
             }
         }
 
-        // Pomoćna akcija za osvježavanje redaka tablice prema upisanom tekstu
         Runnable osvjeziTablicu = () -> {
             model.setRowCount(0);
             String pojam = txtFilter.getText().trim().toLowerCase();
@@ -214,7 +210,6 @@ public class Knjiznica extends JFrame{
         };
         osvjeziTablicu.run();
 
-        // Filtriranje u stvarnom vremenu dok korisnik tipka
         txtFilter.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) { osvjeziTablicu.run(); }
@@ -225,8 +220,6 @@ public class Knjiznica extends JFrame{
         });
 
         dijalog.add(new JScrollPane(tablica), BorderLayout.CENTER);
-
-        // Pomoćna akcija za potvrdu odabira retka
         Runnable potvrdiOdabir = () -> {
             int odabraniRed = tablica.getSelectedRow();
             if (odabraniRed == -1) {
@@ -253,7 +246,6 @@ public class Knjiznica extends JFrame{
             }
         });
 
-        // 3. Donji gumbi skočnog prozora
         JPanel donjiGumbi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         JButton btnPotvrdi = new JButton("Odaberi");
         JButton btnOdustani = new JButton("Odustani");
@@ -278,6 +270,26 @@ public class Knjiznica extends JFrame{
         ArrayList<Clan> clanovi = db.getClanovi();
         for (Clan c : clanovi) {
             cmbClanovi.addItem(c);
+        }
+    }
+
+    /**
+     * Dohvaća aktivne posudbe iz baze podataka i puni tablicu na panelu posudbi.
+     */
+    private void osvjeziTablicuPosudbi() {
+        modelPosudbi.setRowCount(0);
+        ArrayList<Posudba> aktivnePosudbe = db.getAktivnePosudbe();
+
+        for (Posudba p : aktivnePosudbe) {
+            modelPosudbi.addRow(new Object[]{
+                    p.getPosudbaId(),
+                    p.getClan().getIme() + " " + p.getClan().getPrezime(),
+                    p.getClan().getIskaznicaId(),
+                    p.getKnjiga().getNaslov(),
+                    p.getDatumPosudbe(),
+                    p.getRokVracanja(),
+                    p.getZaposlenik().toString()
+            });
         }
     }
 }

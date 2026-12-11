@@ -283,10 +283,10 @@ public class DatabaseConnection {
                 "z.oib AS zap_oib, z.ime AS zap_ime, z.prezime AS zap_prezime, z.radno_mjesto " +
                 "FROM posudba p " +
                 "JOIN clanska_iskaznica ci ON p.iskaznica_id = ci.iskaznica_id " +
-                "JOIN clan c ON ci.clan_id = c.oib " +
+                "JOIN clan c ON ci.clan = c.oib " +
                 "JOIN knjiga k ON p.knjiga_id = k.knjiga_id " +
                 "JOIN jezik j ON k.jezik = j.jezik_id " +
-                "JOIN zaposlenik z ON p.zaposlenik_id = z.oib " +
+                "JOIN zaposlenik z ON p.zaposlenik = z.OIB " +
                 "WHERE p.status = true " +
                 "ORDER BY p.datum_posudbe DESC, p.posudba_id DESC";
 
