@@ -1,7 +1,7 @@
 SET search_path TO podaci;
 
 -- before delete nad tablicom iskaznica ako postoji zadužena knjiga vezana uz tu iskaznicu (u posudbi)
-CREATE FUNCTION provjera_duznika() RETURNS TRIGGER
+CREATE OR REPLACE FUNCTION provjera_duznika() RETURNS TRIGGER
 AS
 $$
 DECLARE zaduzeno posudba%rowtype;
@@ -22,7 +22,7 @@ FOR EACH ROW
 EXECUTE FUNCTION provjera_duznika();
 
 -- knjiga se ne smije moći obrisati ako je posuđena
-CREATE FUNCTION provjera_zaduzenosti_knjige() RETURNS TRIGGER
+CREATE OR REPLACE OR REPLACE FUNCTION provjera_zaduzenosti_knjige() RETURNS TRIGGER
 AS
 $$
 DECLARE posudene posudba%rowtype;
@@ -43,7 +43,7 @@ FOR EACH ROW
 EXECUTE PROCEDURE provjera_zaduzenosti_knjige();
 
 -- kad se dodaje stvar u narudžbu, treba automatski izračunati cijenu
-CREATE FUNCTION izracun_iznosa_racuna() RETURNS TRIGGER
+CREATE OR REPLACE FUNCTION izracun_iznosa_racuna() RETURNS TRIGGER
 AS
 $$
 	DECLARE 
@@ -81,7 +81,7 @@ FOR EACH ROW
 EXECUTE PROCEDURE izracun_iznosa_racuna();
 
 -- dodjela bodova vjernosti za svaku na vrijeme vraćenu knjigu
-CREATE FUNCTION izracun_bodova_vjernosti() RETURNS TRIGGER
+CREATE OR REPLACE FUNCTION izracun_bodova_vjernosti() RETURNS TRIGGER
 AS
 $$ 
 BEGIN
@@ -103,7 +103,7 @@ FOR EACH ROW
 EXECUTE PROCEDURE izracun_bodova_vjernosti();
 
 -- Datum isteka iskaznice mora biti nakon datuma učlanjenja člana u knjižnicu
-CREATE FUNCTION provjera_datuma_iskaznice() RETURNS TRIGGER 
+CREATE OR REPLACE FUNCTION provjera_datuma_iskaznice() RETURNS TRIGGER 
 AS 
 $$
 DECLARE
@@ -200,3 +200,52 @@ AFTER UPDATE
 ON narudzba
 FOR EACH ROW
 EXECUTE FUNCTION potrosi_bodove_vjernosti();
+
+CREATE OR REPLACE FUNCTION azuriraj_kolicinu_zaduzi()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_kolicina INT;
+BEGIN
+    SELECT kolicina INTO v_kolicina
+    FROM knjiga
+    WHERE knjiga_id = NEW.knjiga_id;
+
+    IF v_kolicina IS NULL OR v_kolicina <= 0 THEN
+        RAISE EXCEPTION 'Odabrana knjiga trenutno nije dostupna na stanju.';
+    END IF;
+
+    IF NEW.status = TRUE THEN
+        UPDATE knjiga
+        SET kolicina = kolicina - 1
+        WHERE knjiga_id = NEW.knjiga_id;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tg_zaduzi_knjigu ON posudba;
+CREATE TRIGGER tg_zaduzi_knjigu
+BEFORE INSERT ON posudba
+FOR EACH ROW
+EXECUTE FUNCTION azuriraj_kolicinu_zaduzi();
+
+
+CREATE OR REPLACE FUNCTION azuriraj_kolicinu_razduzi()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF OLD.status = true AND NEW.status = false THEN
+        UPDATE knjiga
+        SET kolicina = kolicina + 1
+        WHERE knjiga_id = NEW.knjiga_id;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS tg_razduzivanje_knjige ON posudba;
+CREATE TRIGGER tg_razduzivanje_knjige
+AFTER UPDATE ON posudba
+FOR EACH ROW
+EXECUTE FUNCTION azuriraj_kolicinu_razduzi();
