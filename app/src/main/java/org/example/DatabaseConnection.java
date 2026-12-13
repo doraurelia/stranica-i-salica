@@ -10,6 +10,7 @@ import java.io.FileInputStream;
 import java.io.File;
 import java.sql.*;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Properties;
 
 public class DatabaseConnection {
@@ -172,11 +173,11 @@ public class DatabaseConnection {
      */
     public ArrayList<Clan> getClanovi() {
         ArrayList<Clan> clanovi = new ArrayList<>();
-        String sql = "SELECT c.oib, c.ime, c.prezime, c.email, c.datum_uclanjenja, " +
+        String sql = "SELECT DISTINCT ON (c.OIB) c.OIB, c.ime, c.prezime, c.email, c.datum_uclanjenja, " +
                 "ci.iskaznica_id, ci.datum_isteka, ci.bodovi_vjernosti " +
                 "FROM clan c " +
-                "JOIN clanska_iskaznica ci ON c.oib = ci.clan " +
-                "ORDER BY c.prezime ASC, c.ime ASC, ci.iskaznica_id DESC";
+                "JOIN clanska_iskaznica ci ON c.OIB = ci.clan " +
+                "ORDER BY c.OIB, ci.iskaznica_id DESC";
 
         try (Connection conn = this.connect();
              PreparedStatement ps = conn.prepareStatement(sql);
@@ -189,6 +190,7 @@ public class DatabaseConnection {
             System.err.println("Greška pri dohvatu članova: " + e.getMessage());
             e.printStackTrace();
         }
+        clanovi.sort(Comparator.comparing(Clan::getPrezime).thenComparing(Clan::getIme));
         return clanovi;
     }
 

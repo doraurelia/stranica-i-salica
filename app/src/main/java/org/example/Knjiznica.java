@@ -44,8 +44,8 @@ public class Knjiznica extends JFrame{
         setLayout(new BorderLayout(10, 10));
 
         JTabbedPane tabovi = new JTabbedPane();
-        tabovi.addTab("Katalog knjiga", kreirajPanelClanova());
         tabovi.addTab("Posudbe (Zaduži / Razduži)", kreirajPanelPosudbi());
+        tabovi.addTab("Članovi", kreirajPanelClanova());
         add(tabovi, BorderLayout.CENTER);
 
         JPanel donjiPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
@@ -98,7 +98,7 @@ public class Knjiznica extends JFrame{
         gornjiPanel.add(btnPrikaziSve);
         panel.add(gornjiPanel, BorderLayout.NORTH);
 
-        String[] stupciClanova = {"OIB", "Ime i prezime", "Email", "Br. iskaznice", "Vrijedi do", "Bodovi vjernosti"};
+        String[] stupciClanova = {"OIB", "Ime i prezime", "Email", "Br. iskaznice", "Datum isteka", "Bodovi vjernosti"};
         modelClanova = new DefaultTableModel(stupciClanova, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -107,6 +107,7 @@ public class Knjiznica extends JFrame{
         };
 
         tablicaClanova = new JTable(modelClanova);
+        tablicaClanova.removeColumn(tablicaClanova.getColumnModel().getColumn(0));
         this.osvjeziTablicuClanova("");
         panel.add(new JScrollPane(tablicaClanova), BorderLayout.CENTER);
 
