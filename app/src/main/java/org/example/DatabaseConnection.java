@@ -340,4 +340,58 @@ public class DatabaseConnection {
         }
         return false;
     }
+
+    /**
+     * dodaje novog člana (insert) u bazu podataka
+     * @param clan instanca klase Clan koju treba dodati u bazu
+     * @throws SQLException ako dođe kod greške kod pokušaja unosa
+     */
+    public void dodajClana(Clan clan) throws SQLException {
+        String sqlClan = "INSERT INTO clan (OIB, ime, prezime, email, datum_uclanjenja) VALUES (?, ?, ?, ?, ?)";
+        String sqlIskaznica = "INSERT INTO clanska_iskaznica (clan, datum_isteka, bodovi_vjernosti) VALUES (?, ?, ?)";
+
+        Connection conn = this.connect();
+        try {
+            conn.setAutoCommit(false);
+
+            try (PreparedStatement psClan = conn.prepareStatement(sqlClan)) {
+                psClan.setString(1, clan.getOib());
+                psClan.setString(2, clan.getIme());
+                psClan.setString(3, clan.getPrezime());
+                psClan.setString(4, clan.getEmail());
+                psClan.setDate(5, java.sql.Date.valueOf(clan.getDatumUclanjenja()));
+                psClan.executeUpdate();
+            }
+
+            try (PreparedStatement psIskaznica = conn.prepareStatement(sqlIskaznica)) {
+                psIskaznica.setString(1, clan.getOib());
+                psIskaznica.setDate(2, java.sql.Date.valueOf(clan.getDatumIstekaIskaznice()));
+                psIskaznica.setInt(3, clan.getBodoviVjernosti());
+                psIskaznica.executeUpdate();
+            }
+
+            conn.commit();
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(true);
+            conn.close();
+        }
+    }
+
+    public boolean produljiIskaznicu(int iskaznicaId) {
+        String sql = "UPDATE clanska_iskaznica SET datum_isteka = CURRENT_DATE + INTERVAL '1 year' WHERE iskaznica_id = ?";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, iskaznicaId);
+            return ps.executeUpdate() > 0;
+        } catch (SQLException e) {
+            System.err.println("Greška pri produljenju iskaznice: " + e.getMessage());
+            e.printStackTrace();
+            return false;
+        }
+    }
 }

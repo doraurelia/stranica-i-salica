@@ -18,9 +18,9 @@ import java.util.ArrayList;
 
 public class Knjiznica extends JFrame{
     private DatabaseConnection db;
-    private JTextField txtPretraga;
-    private DefaultTableModel modelKnjiga;
-    private JTable tablicaKnjiga;
+    private DefaultTableModel modelClanova;
+    private JTable tablicaClanova;
+    private JTextField txtPretragaClanova;
 
     private JComboBox<Clan> cmbClanovi;
     private JTextField txtOdabranaKnjiga;
@@ -44,7 +44,7 @@ public class Knjiznica extends JFrame{
         setLayout(new BorderLayout(10, 10));
 
         JTabbedPane tabovi = new JTabbedPane();
-        tabovi.addTab("Katalog knjiga", kreirajPanelKnjiga());
+        tabovi.addTab("Katalog knjiga", kreirajPanelClanova());
         tabovi.addTab("Posudbe (Zaduži / Razduži)", kreirajPanelPosudbi());
         add(tabovi, BorderLayout.CENTER);
 
@@ -61,42 +61,177 @@ public class Knjiznica extends JFrame{
      * kreira panel za pretraživanje knjiga u knjižnici
      * @return JPanel s pretragom, tablicom knjiga i gumbima za unos i brisanje
      */
-    private JPanel kreirajPanelKnjiga(){
-
+    private JPanel kreirajPanelClanova() {
         JPanel panel = new JPanel(new BorderLayout(10, 10));
-        JPanel gornjiPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
-        txtPretraga = new JTextField(25);
-        txtPretraga.putClientProperty("JTextField.placeholderText", "Upiši naslov knjige za pretragu...");
-        txtPretraga.putClientProperty("JTextField.showClearButton", true);
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
 
+        JPanel gornjiPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 5));
+        txtPretragaClanova = new JTextField(25);
+        txtPretragaClanova.putClientProperty("JTextField.placeholderText", "Upiši ime, prezime ili OIB člana...");
         JButton btnTrazi = new JButton("Traži");
         JButton btnPrikaziSve = new JButton("Prikaži sve");
 
-        gornjiPanel.add(txtPretraga);
+        txtPretragaClanova.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) {
+                osvjeziTablicuClanova(txtPretragaClanova.getText());
+            }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {
+                osvjeziTablicuClanova(txtPretragaClanova.getText());
+            }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {
+                osvjeziTablicuClanova(txtPretragaClanova.getText());
+            }
+        });
+        btnTrazi.addActionListener(e -> osvjeziTablicuClanova(txtPretragaClanova.getText()));
+        btnPrikaziSve.addActionListener(e -> {
+            txtPretragaClanova.setText("");
+            osvjeziTablicuClanova("");
+        });
+
+        gornjiPanel.add(txtPretragaClanova);
         gornjiPanel.add(btnTrazi);
         gornjiPanel.add(btnPrikaziSve);
         panel.add(gornjiPanel, BorderLayout.NORTH);
 
-        String[] stupci = {"ID", "Naslov", "ISBN", "Godina", "Dostupno (kom)", "Jezik"};
-        modelKnjiga = new DefaultTableModel(stupci, 0) {
+        String[] stupciClanova = {"OIB", "Ime i prezime", "Email", "Br. iskaznice", "Vrijedi do", "Bodovi vjernosti"};
+        modelClanova = new DefaultTableModel(stupciClanova, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
                 return false;
             }
         };
-        tablicaKnjiga = new JTable(modelKnjiga);
-        tablicaKnjiga.removeColumn(tablicaKnjiga.getColumnModel().getColumn(0));
-        panel.add(new JScrollPane(tablicaKnjiga), BorderLayout.CENTER);
 
-        JPanel gumbiPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
-        JButton btnDodajKnjigu = new JButton("Nova knjiga");
-        JButton btnObrisiKnjigu = new JButton("Obriši odabranu");
+        tablicaClanova = new JTable(modelClanova);
+        this.osvjeziTablicuClanova("");
+        panel.add(new JScrollPane(tablicaClanova), BorderLayout.CENTER);
 
-        gumbiPanel.add(btnDodajKnjigu);
-        gumbiPanel.add(btnObrisiKnjigu);
-        panel.add(gumbiPanel, BorderLayout.SOUTH);
+        JPanel donjiPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 5));
+        JButton btnNoviClan = new JButton("Novi član");
+        JButton btnProdulji = new JButton("Produlji iskaznicu (+1 god.)");
+
+        btnNoviClan.addActionListener(e -> otvoriDijalogNovogClana());
+        btnProdulji.addActionListener(e -> produljiOdabranuIskaznicu());
+
+        donjiPanel.add(btnNoviClan);
+        donjiPanel.add(btnProdulji);
+        panel.add(donjiPanel, BorderLayout.SOUTH);
 
         return panel;
+    }
+
+    private void osvjeziTablicuClanova(String filter) {
+        modelClanova.setRowCount(0);
+        ArrayList<Clan> sviClanovi = db.getClanovi();
+        String pojam = filter == null ? "" : filter.trim().toLowerCase();
+
+        for (Clan c : sviClanovi) {
+            String punoIme = (c.getIme() + " " + c.getPrezime()).toLowerCase();
+            if (pojam.isEmpty() || punoIme.contains(pojam) || c.getOib().contains(pojam)) {
+                modelClanova.addRow(new Object[]{
+                        c.getOib(),
+                        c.getIme() + " " + c.getPrezime(),
+                        c.getEmail(),
+                        c.getIskaznicaId(),
+                        c.getDatumIstekaIskaznice(),
+                        c.getBodoviVjernosti()
+                });
+            }
+        }
+    }
+
+    private void otvoriDijalogNovogClana() {
+        JDialog dijalog = new JDialog(this, "Upis novog člana", true);
+        dijalog.setSize(380, 260);
+        dijalog.setLocationRelativeTo(this);
+        dijalog.setLayout(new GridLayout(5, 2, 10, 10));
+        ((JPanel) dijalog.getContentPane()).setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        JTextField txtOib = new JTextField();
+        JTextField txtIme = new JTextField();
+        JTextField txtPrezime = new JTextField();
+        JTextField txtEmail = new JTextField();
+
+        dijalog.add(new JLabel("OIB (11 znamenki):"));
+        dijalog.add(txtOib);
+        dijalog.add(new JLabel("Ime:"));
+        dijalog.add(txtIme);
+        dijalog.add(new JLabel("Prezime:"));
+        dijalog.add(txtPrezime);
+        dijalog.add(new JLabel("Email:"));
+        dijalog.add(txtEmail);
+
+        JButton btnSpremi = new JButton("Spremi");
+        JButton btnOdustani = new JButton("Odustani");
+
+        btnSpremi.addActionListener(e -> {
+            String oib = txtOib.getText().trim();
+            String ime = txtIme.getText().trim();
+            String prezime = txtPrezime.getText().trim();
+            String email = txtEmail.getText().trim();
+
+            if (oib.length() != 11 || ime.isEmpty() || prezime.isEmpty()) {
+                JOptionPane.showMessageDialog(dijalog, "OIB mora imati 11 znamenki, a ime i prezime su obavezni!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            try {
+                LocalDate danas = LocalDate.now();
+                Clan noviClan = new Clan(oib, ime, prezime, email, danas, -1, danas.plusYears(1), 0);
+                db.dodajClana(noviClan);
+                JOptionPane.showMessageDialog(dijalog, "Član je uspješno upisan i izdana mu je iskaznica!", "Uspjeh", JOptionPane.INFORMATION_MESSAGE);
+                this.osvjeziTablicuClanova("");
+                this.osvjeziComboBoxClanova();
+                dijalog.dispose();
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(dijalog, "Greška pri upisu člana: " + ex.getMessage(), "Greška", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        btnOdustani.addActionListener(e -> dijalog.dispose());
+
+        dijalog.add(btnOdustani);
+        dijalog.add(btnSpremi);
+        dijalog.setVisible(true);
+    }
+
+    private void produljiOdabranuIskaznicu() {
+        int odabraniRed = tablicaClanova.getSelectedRow();
+        if (odabraniRed == -1) {
+            JOptionPane.showMessageDialog(this, "Molimo odaberite člana iz tablice!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String imePrezime = (String) modelClanova.getValueAt(odabraniRed, 1);
+        int iskaznicaId = (int) modelClanova.getValueAt(odabraniRed, 3);
+
+        int potvrda = JOptionPane.showConfirmDialog(
+                this,
+                "Produljiti člansku iskaznicu #" + iskaznicaId + " za člana " + imePrezime + " za 1 godinu?",
+                "Potvrda produljenja",
+                JOptionPane.YES_NO_OPTION
+        );
+
+        if (potvrda == JOptionPane.YES_OPTION) {
+            if (db.produljiIskaznicu(iskaznicaId)) {
+                JOptionPane.showMessageDialog(this, "Članska iskaznica je uspješno produljena!", "Uspjeh", JOptionPane.INFORMATION_MESSAGE);
+                this.osvjeziTablicuClanova(txtPretragaClanova.getText());
+            } else {
+                JOptionPane.showMessageDialog(this, "Došlo je do greške pri produljenju iskaznice.", "Greška", JOptionPane.ERROR_MESSAGE);
+            }
+        }
+    }
+
+    private void osvjeziComboBoxClanova() {
+        cmbClanovi.removeAllItems();
+        cmbClanovi.addItem(new Clan(-1, "Odaberite člana..."));
+        for (Clan c : db.getClanovi()) {
+            cmbClanovi.addItem(c);
+        }
     }
 
     /**
