@@ -1,10 +1,8 @@
 package org.example;
 
-import org.example.model.Knjiga;
-import org.example.model.Clan;
-import org.example.model.Posudba;
-import org.example.model.Zaposlenik;
+import org.example.model.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.io.FileInputStream;
 import java.io.File;
@@ -491,5 +489,121 @@ public class DatabaseConnection {
             e.printStackTrace();
         }
         return jezici;
+    }
+
+    private Artikl stvoriObjektArtikl(ResultSet rs) {
+        try {
+            int id = rs.getInt("artikl_id");
+            String naziv = rs.getString("naziv");
+            int kolicina = rs.getInt("kolicina_na_stanju");
+            String katStr = rs.getString("kategorija");
+            char kategorija = (katStr != null && !katStr.isEmpty()) ? katStr.charAt(0) : 'o';
+            BigDecimal cijena = rs.getBigDecimal("cijena");
+            return new Artikl(id, naziv, kolicina, kategorija, cijena);
+        } catch (SQLException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    public ArrayList<Artikl> getArtikli() {
+        ArrayList<Artikl> artikli = new ArrayList<>();
+        String sql = "SELECT artikl_id, naziv, kolicina_na_stanju, kategorija, cijena " +
+                "FROM artikl ORDER BY kategorija ASC, naziv ASC";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                artikli.add(this.stvoriObjektArtikl(rs));
+            }
+        } catch (SQLException e) {
+            System.err.println("Greška pri dohvatu artikala: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return artikli;
+    }
+
+    public void dodajArtikl(Artikl artikl) throws SQLException {
+        String sql = "INSERT INTO artikl (naziv, kolicina_na_stanju, kategorija, cijena) VALUES (?, ?, ?, ?)";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, artikl.getNaziv());
+            ps.setInt(2, artikl.getKolicinaNaStanju());
+            ps.setString(3, String.valueOf(artikl.getKategorija()));
+            ps.setBigDecimal(4, artikl.getCijena());
+            ps.executeUpdate();
+        }
+    }
+
+    public void dopuniZalihuArtikla(int artiklId, int dodatnaKolicina) throws SQLException {
+        String sql = "UPDATE artikl SET kolicina_na_stanju = kolicina_na_stanju + ? WHERE artikl_id = ?";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setInt(1, dodatnaKolicina);
+            ps.setInt(2, artiklId);
+            ps.executeUpdate();
+        }
+    }
+
+    public int izvrsiNarudzbu(Narudzba narudzba) throws SQLException {
+        String sqlNarudzba = "INSERT INTO narudzba (iskaznica_id, zaposlenik, vrijeme_narudzbe, iznos, popust) " +
+                "VALUES (?, ?, ?, 0, 0) RETURNING narudzba_id";
+        String sqlStavka = "INSERT INTO stavka_narudzbe (artikl_id, narudzba_id, kolicina) VALUES (?, ?, ?)";
+        String sqlPopust = "UPDATE narudzba SET popust = ? WHERE narudzba_id = ?";
+
+        Connection conn = this.connect();
+        try {
+            conn.setAutoCommit(false);
+
+            int novaNarudzbaId = -1;
+            try (PreparedStatement psNarudzba = conn.prepareStatement(sqlNarudzba)) {
+                if (narudzba.getClan() != null && narudzba.getClan().getIskaznicaId() > 0) {
+                    psNarudzba.setInt(1, narudzba.getClan().getIskaznicaId());
+                } else {
+                    psNarudzba.setNull(1, Types.INTEGER);
+                }
+                psNarudzba.setString(2, narudzba.getZaposlenik().getOib());
+                psNarudzba.setTimestamp(3, Timestamp.valueOf(narudzba.getVrijeme()));
+
+                try (ResultSet rs = psNarudzba.executeQuery()) {
+                    if (rs.next()) {
+                        novaNarudzbaId = rs.getInt(1);
+                    }
+                }
+            }
+
+            try (PreparedStatement psStavka = conn.prepareStatement(sqlStavka)) {
+                for (StavkaNarudzbe stavka : narudzba.getStavke()) {
+                    psStavka.setInt(1, stavka.getArtikl().getId());
+                    psStavka.setInt(2, novaNarudzbaId);
+                    psStavka.setInt(3, stavka.getKolicina());
+                    psStavka.addBatch();
+                }
+                psStavka.executeBatch();
+            }
+
+            if (narudzba.getPopust() != null && narudzba.getPopust().compareTo(BigDecimal.ZERO) > 0) {
+                try (PreparedStatement psPopust = conn.prepareStatement(sqlPopust)) {
+                    psPopust.setBigDecimal(1, narudzba.getPopust());
+                    psPopust.setInt(2, novaNarudzbaId);
+                    psPopust.executeUpdate();
+                }
+            }
+
+            conn.commit();
+            narudzba.setId(novaNarudzbaId);
+            return novaNarudzbaId;
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(true);
+            conn.close();
+        }
     }
 }

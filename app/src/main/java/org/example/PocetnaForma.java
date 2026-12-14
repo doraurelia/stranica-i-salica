@@ -41,6 +41,7 @@ public class PocetnaForma extends JFrame{
         btnKafic.setFont(new Font("SansSerif", Font.BOLD, 16));
         btnKafic.setFocusPainted(false);
 
+
         JButton btnKnjiznica = new JButton("Knjižnica");
         btnKnjiznica.setFont(new Font("SansSerif", Font.BOLD, 16));
         btnKnjiznica.setFocusPainted(false);
@@ -51,8 +52,10 @@ public class PocetnaForma extends JFrame{
                 }
         );
 
-        btnKafic.addActionListener(e ->
-                JOptionPane.showMessageDialog(this, "Ovdje će se otvoriti forma za kafić")
+        btnKafic.addActionListener(e -> {
+                    Kafic kafic = new Kafic(db);
+                    kafic.setVisible(true);
+                }
         );
 
         srednjiPanel.add(btnKnjiznica);
