@@ -321,13 +321,14 @@ public class Knjiznica extends JFrame{
         tablica.removeColumn(tablica.getColumnModel().getColumn(0));
 
         ArrayList<Knjiga> dostupneKnjige = new ArrayList<>();
-        for (Knjiga k : db.getKnjige()) {
-            if (k.getKolicina() > 0) {
-                dostupneKnjige.add(k);
-            }
-        }
 
         Runnable osvjeziTablicu = () -> {
+            dostupneKnjige.clear();
+            for (Knjiga k : db.getKnjige()) {
+                if (k.getKolicina() > 0) {
+                    dostupneKnjige.add(k);
+                }
+            }
             model.setRowCount(0);
             String pojam = txtFilter.getText().trim().toLowerCase();
             for (Knjiga k : dostupneKnjige) {
@@ -388,13 +389,166 @@ public class Knjiznica extends JFrame{
         JPanel donjiGumbi = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         JButton btnPotvrdi = new JButton("Odaberi");
         JButton btnOdustani = new JButton("Odustani");
+        JButton btnNovaKnjiga = new JButton("Nova knjiga");
 
+        btnNovaKnjiga.addActionListener(e -> {
+            otvoriDijalogNoveKnjige();
+            osvjeziTablicu.run();
+        });
         btnPotvrdi.addActionListener(e -> potvrdiOdabir.run());
         btnOdustani.addActionListener(e -> dijalog.dispose());
 
+        donjiGumbi.add(btnNovaKnjiga);
         donjiGumbi.add(btnPotvrdi);
         donjiGumbi.add(btnOdustani);
         dijalog.add(donjiGumbi, BorderLayout.SOUTH);
+
+        dijalog.setVisible(true);
+    }
+
+    private void otvoriDijalogNoveKnjige() {
+        JDialog dijalog = new JDialog(this, "Unos nove knjige", true);
+        dijalog.setSize(450, 420);
+        dijalog.setLocationRelativeTo(this);
+        dijalog.setLayout(new BorderLayout(10, 10));
+        ((JPanel) dijalog.getContentPane()).setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        JPanel formaPanel = new JPanel(new GridBagLayout());
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.insets = new Insets(5, 5, 5, 5);
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+
+        JTextField txtNaslov = new JTextField(20);
+        JTextField txtIsbn = new JTextField(20);
+        JTextField txtGodina = new JTextField(20);
+        JTextField txtKolicina = new JTextField("1", 20);
+        JComboBox<String> cmbJezik = new JComboBox<>(db.getNaziviJezika().toArray(new String[0]));
+
+        DefaultListModel<String> modelAutora = new DefaultListModel<>();
+        for (String imeAutora : db.getNaziviAutora()) {
+            modelAutora.addElement(imeAutora);
+        }
+
+        JList<String> listaAutora = new JList<>(modelAutora);
+        listaAutora.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        JScrollPane scrollAutori = new JScrollPane(listaAutora);
+        scrollAutori.setPreferredSize(new Dimension(200, 90));
+
+        JButton btnNoviAutor = new JButton("+ Novi autor");
+        btnNoviAutor.addActionListener(e -> {
+            JTextField txtImeAutora = new JTextField();
+            JTextField txtPrezimeAutora = new JTextField();
+            JTextField txtDrzavaAutora = new JTextField();
+            Object[] polja = {
+                    "Ime autora:", txtImeAutora,
+                    "Prezime autora:", txtPrezimeAutora,
+                    "Država:", txtDrzavaAutora
+            };
+
+            int opcija = JOptionPane.showConfirmDialog(dijalog, polja, "Dodaj novog autora", JOptionPane.OK_CANCEL_OPTION);
+            if (opcija == JOptionPane.OK_OPTION) {
+                String ime = txtImeAutora.getText().trim();
+                String prezime = txtPrezimeAutora.getText().trim();
+                String drzava = txtDrzavaAutora.getText().trim();
+                if (ime.isEmpty() || prezime.isEmpty() || drzava.isEmpty()) {
+                    JOptionPane.showMessageDialog(dijalog, "Ime, prezime i država autora su obavezni!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                try {
+                    db.dodajAutora(ime, prezime, drzava);
+                    String punoIme = ime + " " + prezime;
+                    modelAutora.addElement(punoIme);
+                    listaAutora.setSelectedValue(punoIme, true);
+                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(dijalog, "Greška pri dodavanju autora: " + ex.getMessage(), "Greška", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        });
+
+        gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 0.3;
+        formaPanel.add(new JLabel("Naslov:"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.7;
+        formaPanel.add(txtNaslov, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 1; gbc.weightx = 0.3;
+        formaPanel.add(new JLabel("ISBN:"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.7;
+        formaPanel.add(txtIsbn, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 2; gbc.weightx = 0.3;
+        formaPanel.add(new JLabel("Godina izdanja:"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.7;
+        formaPanel.add(txtGodina, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 3; gbc.weightx = 0.3;
+        formaPanel.add(new JLabel("Količina (kom):"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.7;
+        formaPanel.add(txtKolicina, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 4; gbc.weightx = 0.3;
+        formaPanel.add(new JLabel("Jezik:"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.7;
+        formaPanel.add(cmbJezik, gbc);
+
+        gbc.gridx = 0; gbc.gridy = 5; gbc.weightx = 0.3; gbc.anchor = GridBagConstraints.NORTHWEST;
+        formaPanel.add(new JLabel("Autor(i) (Ctrl za više):"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.7;
+        formaPanel.add(scrollAutori, gbc);
+
+        gbc.gridx = 1; gbc.gridy = 6; gbc.anchor = GridBagConstraints.EAST; gbc.fill = GridBagConstraints.NONE;
+        formaPanel.add(btnNoviAutor, gbc);
+
+        dijalog.add(formaPanel, BorderLayout.CENTER);
+
+        JPanel donjiPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        JButton btnSpremi = new JButton("Spremi");
+        JButton btnOdustani = new JButton("Odustani");
+
+        btnSpremi.addActionListener(e -> {
+            String naslov = txtNaslov.getText().trim();
+            String isbn = txtIsbn.getText().trim();
+            String godinaTekst = txtGodina.getText().trim();
+            String kolicinaTekst = txtKolicina.getText().trim();
+            String odabraniJezik = (String) cmbJezik.getSelectedItem();
+            java.util.List<String> odabraniAutori = listaAutora.getSelectedValuesList();
+
+            if (naslov.isEmpty() || isbn.isEmpty() || godinaTekst.isEmpty() || kolicinaTekst.isEmpty() || odabraniJezik == null) {
+                JOptionPane.showMessageDialog(dijalog, "Sva polja su obavezna!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            if (odabraniAutori.isEmpty()) {
+                JOptionPane.showMessageDialog(dijalog, "Molimo odaberite barem jednog autora!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
+            try {
+                int godina = Integer.parseInt(godinaTekst);
+                int kolicina = Integer.parseInt(kolicinaTekst);
+
+                if (kolicina < 0) {
+                    JOptionPane.showMessageDialog(dijalog, "Količina ne može biti negativna!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+
+                String autoriTekst = String.join(", ", odabraniAutori);
+                Knjiga novaKnjiga = new Knjiga(-1, naslov, kolicina, isbn, godina, odabraniJezik, autoriTekst);
+                db.dodajKnjigu(novaKnjiga);
+
+                JOptionPane.showMessageDialog(dijalog, "Knjiga je uspješno dodana u fond!", "Uspjeh", JOptionPane.INFORMATION_MESSAGE);
+                dijalog.dispose();
+            } catch (NumberFormatException ex) {
+                JOptionPane.showMessageDialog(dijalog, "Godina izdanja i količina moraju biti cijeli brojevi!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+            } catch (SQLException ex) {
+                JOptionPane.showMessageDialog(dijalog, "Greška pri upisu knjige: " + ex.getMessage(), "Greška", JOptionPane.ERROR_MESSAGE);
+            }
+        });
+
+        btnOdustani.addActionListener(e -> dijalog.dispose());
+
+        donjiPanel.add(btnOdustani);
+        donjiPanel.add(btnSpremi);
+        dijalog.add(donjiPanel, BorderLayout.SOUTH);
 
         dijalog.setVisible(true);
     }

@@ -396,4 +396,100 @@ public class DatabaseConnection {
             return false;
         }
     }
+
+    public ArrayList<String> getNaziviAutora() {
+        ArrayList<String> autori = new ArrayList<>();
+        String sql = "SELECT ime, prezime FROM autor ORDER BY prezime ASC, ime ASC";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                autori.add(rs.getString("ime") + " " + rs.getString("prezime"));
+            }
+        } catch (SQLException e) {
+            System.err.println("Greška pri dohvatu autora: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return autori;
+    }
+
+    public void dodajAutora(String ime, String prezime, String drzava) throws SQLException {
+        String sql = "INSERT INTO autor (ime, prezime, drzava) VALUES (?, ?, ?)";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, ime);
+            ps.setString(2, prezime);
+            ps.setString(3, drzava);
+            ps.executeUpdate();
+        }
+    }
+
+    public void dodajKnjigu(Knjiga knjiga) throws SQLException {
+        String sqlKnjiga = "INSERT INTO knjiga (naslov, isbn, godina_izdanja, kolicina, jezik) " +
+                "VALUES (?, ?, ?, ?, (SELECT jezik_id FROM jezik WHERE naziv = ?)) RETURNING knjiga_id";
+        String sqlVeza = "INSERT INTO autor_knjige (knjiga_id, autor_id) " +
+                "VALUES (?, (SELECT autor_id FROM autor WHERE (ime || ' ' || prezime) = ? LIMIT 1))";
+
+        Connection conn = this.connect();
+        try {
+            conn.setAutoCommit(false);
+
+            int novaKnjigaId = -1;
+            try (PreparedStatement psKnjiga = conn.prepareStatement(sqlKnjiga)) {
+                psKnjiga.setString(1, knjiga.getNaslov());
+                psKnjiga.setString(2, knjiga.getIsbn());
+                psKnjiga.setInt(3, knjiga.getGodinaIzdanja());
+                psKnjiga.setInt(4, knjiga.getKolicina());
+                psKnjiga.setString(5, knjiga.getJezik());
+
+                try (ResultSet rs = psKnjiga.executeQuery()) {
+                    if (rs.next()) {
+                        novaKnjigaId = rs.getInt(1);
+                    }
+                }
+            }
+
+            if (knjiga.getAutori() != null && !knjiga.getAutori().isEmpty()) {
+                String[] popisAutora = knjiga.getAutori().split(",");
+                try (PreparedStatement psVeza = conn.prepareStatement(sqlVeza)) {
+                    for (String autor : popisAutora) {
+                        psVeza.setInt(1, novaKnjigaId);
+                        psVeza.setString(2, autor.trim());
+                        psVeza.addBatch();
+                    }
+                    psVeza.executeBatch();
+                }
+            }
+
+            conn.commit();
+        } catch (SQLException e) {
+            conn.rollback();
+            throw e;
+        } finally {
+            conn.setAutoCommit(true);
+            conn.close();
+        }
+    }
+
+    public ArrayList<String> getNaziviJezika() {
+        ArrayList<String> jezici = new ArrayList<>();
+        String sql = "SELECT naziv FROM jezik ORDER BY naziv ASC";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                jezici.add(rs.getString("naziv"));
+            }
+        } catch (SQLException e) {
+            System.err.println("Greška pri dohvatu jezika: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return jezici;
+    }
 }
