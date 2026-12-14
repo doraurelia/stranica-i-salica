@@ -1,36 +1,59 @@
 package org.example.model;
 
 import java.math.BigDecimal;
-import java.util.HashMap;
-import java.util.Map;
-
 
 public class Artikl {
-    private final int id;
+    private int id;
     private String naziv;
-    private int kolicina;
+    private int kolicinaNaStanju;
+    private char kategorija;
     private BigDecimal cijena;
-    private String kategorija;
-    private static final Map<String, String> KATEGORIJE = new HashMap<>();
 
-    static {
-        KATEGORIJE.put("k", "kava");
-        KATEGORIJE.put("c", "čaj");
-        KATEGORIJE.put("s", "sok");
-        KATEGORIJE.put("h", "hrana");
-        KATEGORIJE.put("o", "ostalo");
-    }
-
-    public Artikl(int id, String naziv, int kolicina, BigDecimal cijena, String kategorija){
+    public Artikl(int id, String naziv, int kolicinaNaStanju, char kategorija, BigDecimal cijena) {
         this.id = id;
         this.naziv = naziv;
-        this.kolicina = kolicina;
+        this.kolicinaNaStanju = kolicinaNaStanju;
+        this.kategorija = Character.toLowerCase(kategorija);
         this.cijena = cijena;
-        this.kategorija = KATEGORIJE.getOrDefault(kategorija, null);
+    }
+
+    public int getId() {
+        return id;
+    }
+
+    public String getNaziv() {
+        return naziv;
+    }
+
+    public int getKolicinaNaStanju() {
+        return kolicinaNaStanju;
+    }
+
+    public char getKategorija() {
+        return kategorija;
+    }
+
+    public String getNazivKategorije() {
+        switch (kategorija) {
+            case 'k':
+                return "Kava";
+            case 's':
+                return "Sok";
+            case 'c':
+                return "Čaj";
+            case 'h':
+                return "Hrana";
+            default:
+                return "Ostalo";
+        }
+    }
+
+    public BigDecimal getCijena() {
+        return cijena;
     }
 
     @Override
     public String toString() {
-        return this.naziv + " (" + this.cijena + "€), " + this.kolicina + " kom.";
+        return naziv + " (" + cijena + " €)";
     }
 }
