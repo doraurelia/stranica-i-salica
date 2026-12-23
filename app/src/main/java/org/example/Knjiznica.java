@@ -298,17 +298,17 @@ public class Knjiznica extends JFrame{
      */
     private void otvoriDijalogOdabiraKnjige() {
         JDialog dijalog = new JDialog(this, "Odabir dostupne knjige", true);
-        dijalog.setSize(680, 420);
+        dijalog.setSize(760, 440);
         dijalog.setLocationRelativeTo(this);
         dijalog.setLayout(new BorderLayout(10, 10));
         ((JPanel) dijalog.getContentPane()).setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
 
         JTextField txtFilter = new JTextField();
-        txtFilter.putClientProperty("JTextField.placeholderText", "Pretraži po naslovu, autoru ili ISBN-u...");
+        txtFilter.putClientProperty("JTextField.placeholderText", "Pretraži po naslovu, autoru, žanru ili ISBN-u...");
         txtFilter.putClientProperty("JTextField.showClearButton", true);
         dijalog.add(txtFilter, BorderLayout.NORTH);
 
-        String[] stupci = {"ID", "Naslov", "Autor", "Godina", "Dostupno"};
+        String[] stupci = {"ID", "Naslov", "Autor", "Žanr", "Godina", "Dostupno"};
         DefaultTableModel model = new DefaultTableModel(stupci, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -335,6 +335,7 @@ public class Knjiznica extends JFrame{
                 boolean odgovara = pojam.isEmpty()
                         || k.getNaslov().toLowerCase().contains(pojam)
                         || (k.getAutori() != null && k.getAutori().toLowerCase().contains(pojam))
+                        || (k.getZanrovi() != null && k.getZanrovi().toLowerCase().contains(pojam))
                         || (k.getIsbn() != null && k.getIsbn().toLowerCase().contains(pojam));
 
                 if (odgovara) {
@@ -342,6 +343,7 @@ public class Knjiznica extends JFrame{
                             k.getId(),
                             k.getNaslov(),
                             k.getAutori(),
+                            k.getZanrovi(),
                             k.getGodinaIzdanja(),
                             k.getKolicina() + " kom"
                     });
@@ -408,7 +410,7 @@ public class Knjiznica extends JFrame{
 
     private void otvoriDijalogNoveKnjige() {
         JDialog dijalog = new JDialog(this, "Unos nove knjige", true);
-        dijalog.setSize(450, 420);
+        dijalog.setSize(460, 560);
         dijalog.setLocationRelativeTo(this);
         dijalog.setLayout(new BorderLayout(10, 10));
         ((JPanel) dijalog.getContentPane()).setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
@@ -465,6 +467,35 @@ public class Knjiznica extends JFrame{
             }
         });
 
+        DefaultListModel<String> modelZanrova = new DefaultListModel<>();
+        for (String nazivZanra : db.getNaziviZanrova()) {
+            modelZanrova.addElement(nazivZanra);
+        }
+
+        JList<String> listaZanrova = new JList<>(modelZanrova);
+        listaZanrova.setSelectionMode(ListSelectionModel.MULTIPLE_INTERVAL_SELECTION);
+        JScrollPane scrollZanrovi = new JScrollPane(listaZanrova);
+        scrollZanrovi.setPreferredSize(new Dimension(200, 80));
+
+        JButton btnNoviZanr = new JButton("+ Novi žanr");
+        btnNoviZanr.addActionListener(e -> {
+            String naziv = JOptionPane.showInputDialog(dijalog, "Naziv novog žanra:", "Dodaj novi žanr", JOptionPane.QUESTION_MESSAGE);
+            if (naziv != null) {
+                naziv = naziv.trim();
+                if (naziv.isEmpty()) {
+                    JOptionPane.showMessageDialog(dijalog, "Naziv žanra ne može biti prazan!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+                try {
+                    db.dodajZanr(naziv);
+                    modelZanrova.addElement(naziv);
+                    listaZanrova.setSelectedValue(naziv, true);
+                } catch (SQLException ex) {
+                    JOptionPane.showMessageDialog(dijalog, "Greška pri dodavanju žanra: " + ex.getMessage(), "Greška", JOptionPane.ERROR_MESSAGE);
+                }
+            }
+        });
+
         gbc.gridx = 0; gbc.gridy = 0; gbc.weightx = 0.3;
         formaPanel.add(new JLabel("Naslov:"), gbc);
         gbc.gridx = 1; gbc.weightx = 0.7;
@@ -498,6 +529,14 @@ public class Knjiznica extends JFrame{
         gbc.gridx = 1; gbc.gridy = 6; gbc.anchor = GridBagConstraints.EAST; gbc.fill = GridBagConstraints.NONE;
         formaPanel.add(btnNoviAutor, gbc);
 
+        gbc.gridx = 0; gbc.gridy = 7; gbc.weightx = 0.3; gbc.anchor = GridBagConstraints.NORTHWEST; gbc.fill = GridBagConstraints.HORIZONTAL;
+        formaPanel.add(new JLabel("Žanr(ovi) (Ctrl za više):"), gbc);
+        gbc.gridx = 1; gbc.weightx = 0.7;
+        formaPanel.add(scrollZanrovi, gbc);
+
+        gbc.gridx = 1; gbc.gridy = 8; gbc.anchor = GridBagConstraints.EAST; gbc.fill = GridBagConstraints.NONE;
+        formaPanel.add(btnNoviZanr, gbc);
+
         dijalog.add(formaPanel, BorderLayout.CENTER);
 
         JPanel donjiPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
@@ -511,6 +550,7 @@ public class Knjiznica extends JFrame{
             String kolicinaTekst = txtKolicina.getText().trim();
             String odabraniJezik = (String) cmbJezik.getSelectedItem();
             java.util.List<String> odabraniAutori = listaAutora.getSelectedValuesList();
+            java.util.List<String> odabraniZanrovi = listaZanrova.getSelectedValuesList();
 
             if (naslov.isEmpty() || isbn.isEmpty() || godinaTekst.isEmpty() || kolicinaTekst.isEmpty() || odabraniJezik == null) {
                 JOptionPane.showMessageDialog(dijalog, "Sva polja su obavezna!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
@@ -532,7 +572,8 @@ public class Knjiznica extends JFrame{
                 }
 
                 String autoriTekst = String.join(", ", odabraniAutori);
-                Knjiga novaKnjiga = new Knjiga(-1, naslov, kolicina, isbn, godina, odabraniJezik, autoriTekst);
+                String zanroviTekst = String.join(", ", odabraniZanrovi);
+                Knjiga novaKnjiga = new Knjiga(-1, naslov, kolicina, isbn, godina, odabraniJezik, autoriTekst, zanroviTekst);
                 db.dodajKnjigu(novaKnjiga);
 
                 JOptionPane.showMessageDialog(dijalog, "Knjiga je uspješno dodana u fond!", "Uspjeh", JOptionPane.INFORMATION_MESSAGE);
@@ -552,6 +593,7 @@ public class Knjiznica extends JFrame{
 
         dijalog.setVisible(true);
     }
+
 
     /**
      * Puni padajući izbornik članovima i njihovim članskim iskaznicama iz baze podataka.

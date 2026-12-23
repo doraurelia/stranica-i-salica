@@ -8,11 +8,13 @@ public class Knjiga {
     private int godina_izdanja;
     private String jezik;
     private String autori;
+    private String zanrovi;
 
     public Knjiga(int id, String naslov, int kolicina, String isbn, int godina_izdanja, String jezik, String autori) {
-        /**
-         * stvara objekt koji predstavlja jedan redak iz tablice knjiga
-         */
+        this(id, naslov, kolicina, isbn, godina_izdanja, jezik, autori, "");
+    }
+
+    public Knjiga(int id, String naslov, int kolicina, String isbn, int godina_izdanja, String jezik, String autori, String zanrovi) {
         this.id = id;
         this.isbn = isbn;
         this.naslov = naslov;
@@ -20,6 +22,7 @@ public class Knjiga {
         this.godina_izdanja = godina_izdanja;
         this.jezik = jezik;
         this.autori = autori;
+        this.zanrovi = zanrovi;
     }
 
     public int getId() {
@@ -48,6 +51,10 @@ public class Knjiga {
 
     public String getAutori() {
         return this.autori;
+    }
+
+    public String getZanrovi() {
+        return this.zanrovi;
     }
 
     @Override

@@ -64,18 +64,14 @@ public class DatabaseConnection {
             int godina = rs.getInt("godina_izdanja");
             int kolicina = rs.getInt("kolicina");
             String jezik = rs.getString("jezik_naziv");
-            String autori = rs.getString("autori"); // NOVO: dohvaća spojene autore
-            return new Knjiga(k_id, naslov, kolicina, isbn, godina, jezik, autori);
+            String autori = rs.getString("autori");
+            String zanrovi = rs.getString("zanrovi");
+            return new Knjiga(k_id, naslov, kolicina, isbn, godina, jezik, autori, zanrovi);
         } catch (SQLException e) {
             throw new RuntimeException(e);
         }
     }
 
-    /**
-     * dohvaća zapis iz baze knjiga po zadanom ID-ju
-     * @param id identifikator knjige u bazi podataka
-     * @return Knjiga koja je pronađena il null ako nema rezultata
-     */
     /**
      * dohvaća zapis iz baze knjiga po zadanom ID-ju zajedno s autorima
      * @param id identifikator knjige u bazi podataka
@@ -84,11 +80,14 @@ public class DatabaseConnection {
     public Knjiga getKnjiga(int id) {
         String sql = "SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, " +
                 "j.naziv AS jezik_naziv, " +
-                "COALESCE(STRING_AGG(a.ime || ' ' || a.prezime, ', '), 'Nepoznat autor') AS autori " +
+                "COALESCE(STRING_AGG(DISTINCT a.ime || ' ' || a.prezime, ', '), 'Nepoznat autor') AS autori, " +
+                "COALESCE(STRING_AGG(DISTINCT z.naziv, ', '), '') AS zanrovi " +
                 "FROM knjiga k " +
                 "JOIN jezik j ON k.jezik = j.jezik_id " +
                 "LEFT JOIN autor_knjige ak ON k.knjiga_id = ak.knjiga_id " +
                 "LEFT JOIN autor a ON ak.autor_id = a.autor_id " +
+                "LEFT JOIN zanr_knjige zk ON k.knjiga_id = zk.knjiga_id " +
+                "LEFT JOIN zanr z ON zk.zanr_id = z.zanr_id " +
                 "WHERE k.knjiga_id = ? " +
                 "GROUP BY k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv";
 
@@ -108,18 +107,21 @@ public class DatabaseConnection {
     }
 
     /**
-     * dohvaća listu svih knjiga iz baze zajedno s autorima, sortiranu po naslovu
+     * dohvaća listu svih knjiga iz baze zajedno s autorima i žanrovima, sortiranu po naslovu
      * @return ArrayList<Knjiga> lista dohvaćenih knjiga
      */
     public ArrayList<Knjiga> getKnjige() {
         ArrayList<Knjiga> knjige = new ArrayList<>();
         String sql = "SELECT k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, " +
                 "j.naziv AS jezik_naziv, " +
-                "COALESCE(STRING_AGG(a.ime || ' ' || a.prezime, ', '), 'Nepoznat autor') AS autori " +
+                "COALESCE(STRING_AGG(DISTINCT a.ime || ' ' || a.prezime, ', '), 'Nepoznat autor') AS autori, " +
+                "COALESCE(STRING_AGG(DISTINCT z.naziv, ', '), '') AS zanrovi " +
                 "FROM knjiga k " +
                 "JOIN jezik j ON k.jezik = j.jezik_id " +
                 "LEFT JOIN autor_knjige ak ON k.knjiga_id = ak.knjiga_id " +
                 "LEFT JOIN autor a ON ak.autor_id = a.autor_id " +
+                "LEFT JOIN zanr_knjige zk ON k.knjiga_id = zk.knjiga_id " +
+                "LEFT JOIN zanr z ON zk.zanr_id = z.zanr_id " +
                 "GROUP BY k.knjiga_id, k.naslov, k.isbn, k.godina_izdanja, k.kolicina, j.naziv " +
                 "ORDER BY k.naslov ASC";
 
@@ -135,6 +137,44 @@ public class DatabaseConnection {
             e.printStackTrace();
         }
         return knjige;
+    }
+
+    /***
+     * dohvaća listu naziva svih žanrova iz baze
+     * @return ArrayList<String> lista naziva žanrova
+     */
+    public ArrayList<String> getNaziviZanrova() {
+        ArrayList<String> zanrovi = new ArrayList<>();
+        String sql = "SELECT naziv FROM zanr ORDER BY naziv ASC";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                zanrovi.add(rs.getString("naziv"));
+            }
+        } catch (SQLException e) {
+            System.err.println("Greška pri dohvatu žanrova: " + e.getMessage());
+            e.printStackTrace();
+        }
+        return zanrovi;
+    }
+
+    /***
+     * dodaje novi žanr u bazu
+     * @param naziv naziv žanra koji se želi dodati
+     * @throws SQLException ako dođe do greške kod unosa u bazu
+     */
+    public void dodajZanr(String naziv) throws SQLException {
+        String sql = "INSERT INTO zanr (naziv) VALUES (?)";
+
+        try (Connection conn = this.connect();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, naziv);
+            ps.executeUpdate();
+        }
     }
 
     /**
@@ -426,11 +466,18 @@ public class DatabaseConnection {
         }
     }
 
+    /***
+     * dodaje novu knjigu u bazu, zajedno sa zapisima o autorima i žanrovima
+     * @param knjiga objwwekt koji predstavlja novu knjigu koju treba dodati
+     * @throws SQLException ako dođe do pogreške kod unosa
+     */
     public void dodajKnjigu(Knjiga knjiga) throws SQLException {
         String sqlKnjiga = "INSERT INTO knjiga (naslov, isbn, godina_izdanja, kolicina, jezik) " +
                 "VALUES (?, ?, ?, ?, (SELECT jezik_id FROM jezik WHERE naziv = ?)) RETURNING knjiga_id";
-        String sqlVeza = "INSERT INTO autor_knjige (knjiga_id, autor_id) " +
+        String sqlVezaAutor = "INSERT INTO autor_knjige (knjiga_id, autor_id) " +
                 "VALUES (?, (SELECT autor_id FROM autor WHERE (ime || ' ' || prezime) = ? LIMIT 1))";
+        String sqlVezaZanr = "INSERT INTO zanr_knjige (knjiga_id, zanr_id) " +
+                "VALUES (?, (SELECT zanr_id FROM zanr WHERE naziv = ? LIMIT 1))";
 
         Connection conn = this.connect();
         try {
@@ -453,13 +500,25 @@ public class DatabaseConnection {
 
             if (knjiga.getAutori() != null && !knjiga.getAutori().isEmpty()) {
                 String[] popisAutora = knjiga.getAutori().split(",");
-                try (PreparedStatement psVeza = conn.prepareStatement(sqlVeza)) {
+                try (PreparedStatement psVezaAutor = conn.prepareStatement(sqlVezaAutor)) {
                     for (String autor : popisAutora) {
-                        psVeza.setInt(1, novaKnjigaId);
-                        psVeza.setString(2, autor.trim());
-                        psVeza.addBatch();
+                        psVezaAutor.setInt(1, novaKnjigaId);
+                        psVezaAutor.setString(2, autor.trim());
+                        psVezaAutor.addBatch();
                     }
-                    psVeza.executeBatch();
+                    psVezaAutor.executeBatch();
+                }
+            }
+
+            if (knjiga.getZanrovi() != null && !knjiga.getZanrovi().isEmpty()) {
+                String[] popisZanrova = knjiga.getZanrovi().split(",");
+                try (PreparedStatement psVezaZanr = conn.prepareStatement(sqlVezaZanr)) {
+                    for (String zanr : popisZanrova) {
+                        psVezaZanr.setInt(1, novaKnjigaId);
+                        psVezaZanr.setString(2, zanr.trim());
+                        psVezaZanr.addBatch();
+                    }
+                    psVezaZanr.executeBatch();
                 }
             }
 
@@ -473,6 +532,10 @@ public class DatabaseConnection {
         }
     }
 
+    /***
+     * dohvaća nazive svih jezika iz baze
+     * @return ArrayList<String> s nazivima jezika
+     */
     public ArrayList<String> getNaziviJezika() {
         ArrayList<String> jezici = new ArrayList<>();
         String sql = "SELECT naziv FROM jezik ORDER BY naziv ASC";
