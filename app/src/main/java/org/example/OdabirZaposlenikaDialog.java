@@ -17,7 +17,7 @@ public class OdabirZaposlenikaDialog extends JDialog {
      *                       false ako može odustati (npr. kod naknadne promjene profila)
      */
     public OdabirZaposlenikaDialog(Frame roditelj, DatabaseConnection db, boolean obavezanOdabir) {
-        super(roditelj, "Stranica & Šalica — Odabir smjene", true);
+        super(roditelj, "Stranica & Šalica — Odabir zaposlenika", true);
         setSize(460, 380);
         setLocationRelativeTo(roditelj);
         setLayout(new BorderLayout(10, 15));

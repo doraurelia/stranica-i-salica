@@ -157,7 +157,7 @@ public class Knjiznica extends JFrame{
         JTextField txtPrezime = new JTextField();
         JTextField txtEmail = new JTextField();
 
-        dijalog.add(new JLabel("OIB (11 znamenki):"));
+        dijalog.add(new JLabel("OIB (11 znamenaka):"));
         dijalog.add(txtOib);
         dijalog.add(new JLabel("Ime:"));
         dijalog.add(txtIme);
@@ -176,7 +176,7 @@ public class Knjiznica extends JFrame{
             String email = txtEmail.getText().trim();
 
             if (oib.length() != 11 || ime.isEmpty() || prezime.isEmpty()) {
-                JOptionPane.showMessageDialog(dijalog, "OIB mora imati 11 znamenki, a ime i prezime su obavezni!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
+                JOptionPane.showMessageDialog(dijalog, "OIB mora imati 11 znamenaka, a ime i prezime su obvezni!", "Upozorenje", JOptionPane.WARNING_MESSAGE);
                 return;
             }
 
